@@ -37,25 +37,28 @@ export function Tagline({ className = "" }: { className?: string }) {
   return <span className={className}>Your properties. Your rent. <span className="text-coral-500">Your way.</span></span>;
 }
 
-/** Skip the assistant: the coral stone with a face, from skip-avatar*.svg. Below 32px the small version is used. */
-export function SkipAvatar({ size = 32, mood = "happy" }: { size?: number; mood?: "happy" | "thinking" }) {
-  if (size < 32) {
+/** Skip the assistant: the navy house with door chevrons and eyes in the roof (skip-avatar*.svg).
+ * `tile` puts it on a white rounded tile for navy headers (skip-avatar-tile.svg). "thinking" glances up. */
+export function SkipAvatar({ size = 32, mood = "happy", tile = false }: { size?: number; mood?: "happy" | "thinking"; tile?: boolean }) {
+  const pupil = mood === "thinking" ? { dx: 1.2, cy: 16.6 } : { dx: 0.6, cy: 18 };
+  const house = (
+    <>
+      <path d="M24 5 L43 20 V40 Q43 43 40 43 H8 Q5 43 5 40 V20 Z" fill="#0D2B45" />
+      <path d="M14 25 L21 31.5 L14 38" fill="none" stroke="#FFFFFF" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M24 25 L31 31.5 L24 38" fill="none" stroke="#FF7A59" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="18" cy="17.5" r="2.6" fill="#FFFFFF" />
+      <circle cx="30" cy="17.5" r="2.6" fill="#FFFFFF" />
+      <circle cx={18 + pupil.dx} cy={pupil.cy} r="1.3" fill="#0D2B45" />
+      <circle cx={30 + pupil.dx} cy={pupil.cy} r="1.3" fill="#0D2B45" />
+    </>
+  );
+  if (tile) {
     return (
-      <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className="flex-none">
-        <ellipse cx="32" cy="33" rx="28" ry="22" fill="#FF7A59" />
-        <circle cx="24" cy="31" r="4.4" fill="#0D2B45" />
-        <circle cx="40" cy="31" r="4.4" fill="#0D2B45" />
+      <svg width={size} height={size} viewBox="0 0 512 512" aria-hidden="true" className="flex-none">
+        <rect width="512" height="512" rx="114" fill="#FFFFFF" />
+        <g transform="translate(64 56) scale(8)">{house}</g>
       </svg>
     );
   }
-  return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className="flex-none">
-      <path d="M2.5 40 C2.5 25 10.5 25 10.5 40" fill="none" stroke="#3E8EC4" strokeWidth="3.4" strokeLinecap="round" />
-      <path d="M9 47 H17" stroke="#3E8EC4" strokeWidth="2.4" strokeLinecap="round" opacity=".6" />
-      <ellipse cx="38" cy="38" rx="23" ry="18" fill="#FF7A59" />
-      {mood === "thinking"
-        ? <><circle cx="33" cy="33" r="3.2" fill="#0D2B45" /><circle cx="47" cy="33" r="3.2" fill="#0D2B45" /><path d="M33 44 H42" stroke="#0D2B45" strokeWidth="3" strokeLinecap="round" /></>
-        : <><circle cx="31" cy="35" r="3.2" fill="#0D2B45" /><circle cx="45" cy="35" r="3.2" fill="#0D2B45" /><path d="M31 42.5 Q38 48.5 45 42.5" fill="none" stroke="#0D2B45" strokeWidth="3" strokeLinecap="round" /></>}
-    </svg>
-  );
+  return <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" className="flex-none">{house}</svg>;
 }
