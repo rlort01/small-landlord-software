@@ -1,0 +1,48 @@
+import { Suspense } from "react";
+import { ActionForm } from "@/components/action-form";
+import { Card, Field, Input } from "@/components/ui";
+import { signIn, signUp } from "@/lib/actions/auth";
+import { PRODUCT_NAME, PRODUCT_TAGLINE } from "@/lib/config";
+
+export default function LoginPage({ searchParams }: PageProps<"/login">) {
+  return (
+    <main className="mx-auto grid w-full max-w-4xl flex-1 content-center gap-6 px-6 py-16 md:grid-cols-2">
+      <div className="md:col-span-2">
+        <h1 className="text-3xl font-semibold tracking-tight">{PRODUCT_NAME}</h1>
+        <p className="mt-1 text-zinc-600 dark:text-zinc-400">{PRODUCT_TAGLINE}</p>
+        <Suspense>
+          <LinkError searchParams={searchParams} />
+        </Suspense>
+      </div>
+      <Card title="Sign in">
+        <ActionForm action={signIn} submitLabel="Sign in">
+          <Suspense>
+            <NextField searchParams={searchParams} />
+          </Suspense>
+          <Field label="Email"><Input name="email" type="email" autoComplete="email" required /></Field>
+          <Field label="Password"><Input name="password" type="password" autoComplete="current-password" required /></Field>
+        </ActionForm>
+      </Card>
+      <Card title="Create an account">
+        <ActionForm action={signUp} submitLabel="Create account">
+          <Field label="Email"><Input name="email" type="email" autoComplete="email" required /></Field>
+          <Field label="Password" hint="At least 10 characters.">
+            <Input name="password" type="password" autoComplete="new-password" minLength={10} required />
+          </Field>
+        </ActionForm>
+      </Card>
+    </main>
+  );
+}
+
+async function NextField({ searchParams }: { searchParams: PageProps<"/login">["searchParams"] }) {
+  const { next } = await searchParams;
+  return typeof next === "string" ? <input type="hidden" name="next" value={next} /> : null;
+}
+
+async function LinkError({ searchParams }: { searchParams: PageProps<"/login">["searchParams"] }) {
+  const { error } = await searchParams;
+  return error === "link" ? (
+    <p className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">That link has expired. Sign in or request a new one.</p>
+  ) : null;
+}
