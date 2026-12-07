@@ -5,7 +5,7 @@ import { ActionForm } from "@/components/action-form";
 import { Badge, Card, EmptyState, Field, Input, PageHeader, Table, Td } from "@/components/ui";
 import { createBill, payBill } from "@/lib/actions/accounting";
 import { money, shortDate, todayIso } from "@/lib/format";
-import { accountingContext, withEntity } from "../context";
+import { accountingContext } from "../context";
 import { AccountSelect, AmountField, DateField, OptionalSelect } from "../forms";
 import { AccountingNav, NoEntity } from "../header";
 
@@ -46,7 +46,7 @@ async function Bills({ searchParams }: { searchParams: PageProps<"/app/accountin
                 <tr key={b.id} className="align-top">
                   <Td>{b.due_date ? (b.due_date < today ? <Badge tone="red">{shortDate(b.due_date)}</Badge> : shortDate(b.due_date)) : "—"}</Td>
                   <Td>
-                    {b.vendor_id ? <Link className="hover:underline" href={withEntity("/app/accounting/transactions", ctx.entity!.id, { vendor: b.vendor_id })}>{b.payee}</Link> : b.payee}
+                    {b.vendor_id ? <Link className="hover:underline" href={`/app/vendors/${b.vendor_id}`}>{b.payee}</Link> : b.payee}
                     {b.memo && <div className="text-xs text-zinc-500">{b.memo}</div>}
                   </Td>
                   <Td className="text-zinc-500">{accounts.get(b.expense_account_id)}</Td>
@@ -69,7 +69,7 @@ async function Bills({ searchParams }: { searchParams: PageProps<"/app/accountin
               {paid.map((b) => (
                 <tr key={b.id}>
                   <Td>{shortDate(b.paid_on)}</Td>
-                  <Td>{b.vendor_id ? <Link className="hover:underline" href={withEntity("/app/accounting/transactions", ctx.entity!.id, { vendor: b.vendor_id })}>{b.payee}</Link> : b.payee}</Td>
+                  <Td>{b.vendor_id ? <Link className="hover:underline" href={`/app/vendors/${b.vendor_id}`}>{b.payee}</Link> : b.payee}</Td>
                   <Td className="text-zinc-500">{accounts.get(b.expense_account_id)}</Td>
                   <Td className="tabular-nums">{money(b.amount_cents)}</Td>
                 </tr>
