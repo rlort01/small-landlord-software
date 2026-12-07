@@ -31,7 +31,7 @@ export default function NewLeasePage({ searchParams }: PageProps<"/app/leases/ne
           </fieldset>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <Suspense><StartDate /></Suspense>
+            <Suspense><StartDate searchParams={searchParams} /></Suspense>
             <Field label="End date" hint="Leave blank for month to month."><Input name="end_date" type="date" /></Field>
             <Field label="Monthly rent"><Input name="rent" required inputMode="decimal" placeholder="1,500" /></Field>
             <Field label="Rent due day" hint="1 to 28"><Input name="rent_due_day" type="number" min={1} max={28} defaultValue={1} /></Field>
@@ -60,13 +60,15 @@ export default function NewLeasePage({ searchParams }: PageProps<"/app/leases/ne
   );
 }
 
-async function StartDate() {
+async function StartDate({ searchParams }: { searchParams: PageProps<"/app/leases/new">["searchParams"] }) {
   await io(); // reads the clock, so render per request
-  return <Field label="Start date"><Input name="start_date" type="date" required defaultValue={todayIso()} /></Field>;
+  const { start } = await searchParams;
+  const value = typeof start === "string" && /^\d{4}-\d{2}-\d{2}$/.test(start) && start > todayIso() ? start : todayIso();
+  return <Field label="Start date"><Input name="start_date" type="date" required defaultValue={value} /></Field>;
 }
 
 async function Pickers({ searchParams }: { searchParams: PageProps<"/app/leases/new">["searchParams"] }) {
-  const { unit } = await searchParams;
+  const { unit, tenant, application } = await searchParams;
   const { supabase } = await requireWorkspace();
   const [{ data: units }, { data: tenants }] = await Promise.all([
     supabase.from("rent_roll").select("unit_id, unit_label, property_name, is_vacant").eq("is_vacant", true).order("property_name"),
@@ -81,8 +83,9 @@ async function Pickers({ searchParams }: { searchParams: PageProps<"/app/leases/
           ))}
         </Select>
       </Field>
+      {typeof application === "string" && /^[0-9a-f-]{36}$/.test(application) && <input type="hidden" name="application_id" value={application} />}
       <Field label="Tenant">
-        <Select name="tenant_id" defaultValue="">
+        <Select name="tenant_id" defaultValue={typeof tenant === "string" ? tenant : ""}>
           <option value="">New tenant (enter below)</option>
           {(tenants ?? []).map((t) => <option key={t.id} value={t.id}>{t.first_name} {t.last_name}</option>)}
         </Select>

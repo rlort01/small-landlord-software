@@ -6,7 +6,6 @@ import { requireWorkspace } from "@/lib/auth";
 import { type ActionState, FormError, dollars, handle, integer, isoDate, requiredText, text, uuid } from "@/lib/forms";
 import { appUrl, sendEmail } from "@/lib/integrations/email";
 import { PRODUCT_NAME } from "@/lib/config";
-import { sandboxScreening } from "@/lib/screening";
 
 // ---------------------------------------------------------------------------
 // Small parsing helpers
@@ -406,33 +405,3 @@ export async function toggleDocumentSharing(_prev: ActionState, form: FormData):
   });
 }
 
-// ---------------------------------------------------------------------------
-// Screening (sandbox provider)
-// ---------------------------------------------------------------------------
-export async function requestScreening(_prev: ActionState, form: FormData): Promise<ActionState> {
-  return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
-    const tenantId = uuid(form, "tenant_id");
-    let name = text(form, "applicant_name", { max: 120 });
-    let email = text(form, "applicant_email", { max: 200 });
-    if (tenantId) {
-      const { data: t } = await supabase.from("tenants").select("first_name, last_name, email").eq("id", tenantId).maybeSingle();
-      if (!t) throw new FormError("Tenant not found");
-      name = `${t.first_name} ${t.last_name}`;
-      email = email ?? t.email;
-    }
-    if (!name) throw new FormError("Enter the applicant's name");
-    if (form.get("consent") !== "on") throw new FormError("Confirm the applicant gave written permission for a screening report.");
-    const result = sandboxScreening(name);
-    const { error } = await supabase.from("screening_requests").insert({
-      workspace_id: workspace.id, tenant_id: tenantId, property_id: uuid(form, "property_id"),
-      applicant_name: name, applicant_email: email, provider: "sandbox", status: "completed",
-      credit_score: result.creditScore, recommendation: result.recommendation, summary: result.summary,
-      completed_at: new Date().toISOString(),
-    });
-    if (error) throw error;
-    revalidatePath("/app/screening");
-    if (tenantId) revalidatePath(`/app/tenants/${tenantId}`);
-    return { ok: "Sample screening report ready (sandbox)." };
-  });
-}

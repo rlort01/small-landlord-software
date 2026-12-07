@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyStripeSignature } from "@/lib/integrations/stripe";
+import { settleScreening } from "@/lib/screening-orders";
 
 type Obj = Record<string, unknown> & { id: string; metadata?: Record<string, string> };
 
@@ -9,7 +10,7 @@ const STATUS: Record<string, string> = {
   canceled: "canceled", incomplete: "incomplete", incomplete_expired: "canceled", paused: "past_due",
 };
 
-/** Stripe events: rent card payments and owner subscriptions. */
+/** Stripe events: rent card payments, paid screenings and owner subscriptions. */
 export async function POST(request: NextRequest) {
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
   const payload = await request.text();
@@ -22,7 +23,12 @@ export async function POST(request: NextRequest) {
 
   switch (event.type) {
     case "checkout.session.completed": {
-      if (obj.metadata?.payment_id && obj.payment_status === "paid") {
+      if (obj.metadata?.screening_id) {
+        if (obj.payment_status === "paid") {
+          const err = await settleScreening(db, obj.metadata.screening_id, String(obj.payment_intent ?? obj.id), obj.livemode === true);
+          if (err) return NextResponse.json({ error: err }, { status: 500 });
+        }
+      } else if (obj.metadata?.payment_id && obj.payment_status === "paid") {
         const { error } = await db.rpc("settle_payment", { p_payment_id: obj.metadata.payment_id, p_provider_ref: String(obj.payment_intent ?? obj.id) });
         if (error) return NextResponse.json({ error: error.message }, { status: 500 });
       } else if (obj.mode === "subscription" && obj.metadata?.workspace_id) {
@@ -36,6 +42,10 @@ export async function POST(request: NextRequest) {
     }
     case "checkout.session.expired":
     case "checkout.session.async_payment_failed": {
+      if (obj.metadata?.screening_id) {
+        await db.from("screening_requests").update({ charge_status: "unpaid", stripe_checkout_id: null })
+          .eq("id", obj.metadata.screening_id).eq("charge_status", "pending");
+      }
       if (obj.metadata?.payment_id) await db.rpc("fail_payment", { p_payment_id: obj.metadata.payment_id, p_reason: event.type, p_status: "canceled" });
       break;
     }

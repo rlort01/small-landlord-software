@@ -9,6 +9,7 @@ import { SkipChat } from "@/components/skip-chat";
 const allNav = [
   { href: "/app", label: "Dashboard" },
   { href: "/app/properties", label: "Properties" },
+  { href: "/app/applications", label: "Applications" },
   { href: "/app/tenants", label: "Tenants" },
   { href: "/app/maintenance", label: "Maintenance" },
   { href: "/app/vendors", label: "Vendors" },

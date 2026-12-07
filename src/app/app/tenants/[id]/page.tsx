@@ -5,7 +5,7 @@ import { ActionForm } from "@/components/action-form";
 import { RemoveButton } from "@/components/archive-controls";
 import { DocumentsCard } from "@/components/documents-card";
 import { Badge, ButtonLink, Card, Detail, EmptyState, Field, Input, PageHeader, Select, Stat, Table, Td, Textarea } from "@/components/ui";
-import { addPet, addVehicle, inviteToPortal, logCommunication, removePet, removeVehicle, requestScreening } from "@/lib/actions/records";
+import { addPet, addVehicle, inviteToPortal, logCommunication, removePet, removeVehicle } from "@/lib/actions/records";
 import { FEATURES } from "@/lib/features";
 import { requireWorkspace } from "@/lib/auth";
 import { money, shortDate } from "@/lib/format";
@@ -218,14 +218,7 @@ async function Tenant({ params }: { params: PageProps<"/app/tenants/[id]">["para
               </tr>
             ))}
           </Table>
-          <details className="mt-4">
-            <summary className="cursor-pointer text-sm font-medium text-brand-700">Run a screening (sandbox)</summary>
-            <ActionForm action={requestScreening} submitLabel="Run screening" className="mt-3 space-y-3">
-              <input type="hidden" name="tenant_id" value={t.id} />
-              <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="consent" className="mt-1" /> The applicant gave written permission for a screening report.</label>
-              <p className="text-xs text-zinc-500">Returns sample data until a screening partner is connected.</p>
-            </ActionForm>
-          </details>
+          <p className="mt-3 text-xs text-zinc-500">Screenings are ordered from a rental application under <Link className="text-brand-700 hover:underline" href="/app/applications">Applications</Link>.</p>
         </Card>}
         <Card title="Communication log">
           {!comms.data?.length ? <p className="mb-3 text-sm text-zinc-500">Nothing logged yet.</p> : (

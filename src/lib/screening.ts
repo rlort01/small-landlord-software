@@ -1,7 +1,8 @@
 /**
- * Tenant screening is a stub until a screening partner (e.g. TransUnion
- * SmartMove, RentPrep) is chosen. The sandbox returns a clearly labelled
- * sample result, derived from the name so it is stable between runs.
+ * Tenant screening. Owners order a report from a rental application and pay
+ * per screening. TransUnion (ShareAble for Rentals) is the provider once the
+ * partner agreement and credentials exist; until then the sandbox returns a
+ * clearly labelled sample result, derived from the name so it is stable.
  */
 export interface ScreeningResult {
   creditScore: number;
@@ -21,3 +22,19 @@ export function sandboxScreening(name: string): ScreeningResult {
     summary: `SAMPLE DATA (sandbox, not a real report). Credit score ${creditScore}. ${evictions} eviction record(s). 0 criminal records found. Income verification not run.`,
   };
 }
+
+export const CHARGE_LABEL: Record<string, string> = {
+  unpaid: "Not paid",
+  pending: "Awaiting payment",
+  paid: "Paid",
+  sandbox: "Test mode (no charge)",
+  failed: "Payment failed",
+  refunded: "Refunded",
+};
+
+export const SCREENING_STATUS_LABEL: Record<string, string> = {
+  requested: "Ordered",
+  in_progress: "Waiting on applicant",
+  completed: "Report ready",
+  canceled: "Canceled",
+};

@@ -133,6 +133,19 @@ export async function createLease(_prev: ActionState, form: FormData): Promise<A
       })));
     }
 
+    // From a rental application: link it and bring over the other occupants.
+    const applicationId = uuid(form, "application_id");
+    if (applicationId) {
+      const { data: app } = await supabase.from("rental_applications").select("id, details, tenant_id").eq("id", applicationId).maybeSingle();
+      if (app && app.tenant_id === tenantId) {
+        await supabase.from("rental_applications").update({ lease_id: lease.id }).eq("id", app.id);
+        const occupants = ((app.details as { occupants?: { name?: string; relationship?: string }[] } | null)?.occupants ?? [])
+          .filter((o) => o.name?.trim())
+          .map((o) => ({ workspace_id: workspace.id, lease_id: lease.id, name: o.name!.trim(), relationship: o.relationship ?? null }));
+        if (occupants.length) await supabase.from("lease_occupants").insert(occupants);
+      }
+    }
+
     await syncLease(supabase, lease.id, todayIso());
     revalidatePath("/app");
     redirect(`/app/leases/${lease.id}`);
