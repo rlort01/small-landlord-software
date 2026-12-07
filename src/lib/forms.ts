@@ -81,6 +81,7 @@ export async function handle(fn: () => Promise<ActionState | void>): Promise<Act
 
 export function friendlyDbError(msg: string): string {
   if (/Door limit reached/i.test(msg)) return msg.replace(/^.*?(Door limit reached)/i, "$1") + ". Upgrade your plan to add more units.";
+  if (/tin_last4/.test(msg)) return "Enter only the last 4 digits of the TIN.";
   if (/Entity has active leases/i.test(msg)) return "This owner still has active leases. End them before removing it.";
   if (/Unit has an active lease/i.test(msg)) return "This unit has an active lease. End the lease before removing the unit.";
   if (/archive it instead/i.test(msg)) return "This has lease or ledger history, so it can only be archived.";

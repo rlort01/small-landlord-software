@@ -117,6 +117,18 @@ values ((select ws from fx), '11000000-0000-0000-0000-000000000001', '6450', 'HO
 delete from public.gl_accounts where entity_id = '11000000-0000-0000-0000-000000000001' and code = '6450';
 select pg_temp.assert_eq((select count(*)::int from public.gl_accounts where code = '6450'), 0, 'unused custom account can be deleted');
 
+-- Vendors: W-9 details, delete only unused vendors.
+update public.vendors set legal_name = 'Ace Plumbing LLC', tax_classification = 'llc', tin_last4 = '1234', w9_received_at = '2026-01-15'
+ where id = '61000000-0000-0000-0000-000000000001';
+select pg_temp.expect_error($q$ update public.vendors set tin_last4 = '12345678' where id = '61000000-0000-0000-0000-000000000001' $q$, 'tin_last4|too long|check');
+select pg_temp.expect_error($q$ delete from public.vendors where id = '61000000-0000-0000-0000-000000000001' $q$, 'archive it instead');
+insert into public.vendors (id, workspace_id, name) values ('61000000-0000-0000-0000-000000000002', (select ws from fx), 'Typo Vendor');
+delete from public.vendors where id = '61000000-0000-0000-0000-000000000002';
+select pg_temp.assert_eq((select count(*)::int from public.vendors where id = '61000000-0000-0000-0000-000000000002'), 0, 'unused vendor can be deleted');
+update public.vendors set archived_at = now() where id = '61000000-0000-0000-0000-000000000001';
+select pg_temp.assert_eq((select paid_cents from public.vendor_1099_totals where vendor_id = '61000000-0000-0000-0000-000000000001' and tax_year = 2026),
+  45000::bigint, 'archived vendor still reports for 1099');
+
 -- Strangers see nothing; nobody deletes bills.
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000001b2', true);
 select pg_temp.assert_eq((select count(*)::int from public.bills), 0, 'stranger sees no bills');

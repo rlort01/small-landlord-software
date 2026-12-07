@@ -28,7 +28,7 @@ export async function accountingContext(entityParam?: string | string[]) {
       .eq("entity_id", entity.id).order("code").returns<AccountRow[]>(),
     supabase.from("gl_accounts").select("id, is_bank_account, schedule_e_line, archived_at").eq("entity_id", entity.id),
     supabase.from("properties").select("id, name").eq("entity_id", entity.id).is("archived_at", null).order("name"),
-    supabase.from("vendors").select("id, name").order("name"),
+    supabase.from("vendors").select("id, name").is("archived_at", null).order("name"),
   ]);
   if (accounts.error) throw new Error(accounts.error.message);
   const metaById = new Map((meta.data ?? []).map((m) => [m.id as string, m]));
