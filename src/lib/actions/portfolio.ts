@@ -28,17 +28,24 @@ export async function completeOnboarding(_prev: ActionState, form: FormData): Pr
     const entityName = text(form, "entity_name", { max: 100 }) ?? workspaceName;
     const entityType = oneOf(text(form, "entity_type"), ENTITY_TYPES, "individual");
 
-    const { data: existing } = await supabase.from("workspaces").select("id").limit(1).maybeSingle();
+    const { data: existing } = await supabase.from("workspaces").select("id").order("created_at").limit(1).maybeSingle();
     let workspaceId = existing?.id as string | undefined;
     if (!workspaceId) {
       const { data, error } = await supabase.rpc("create_workspace", { p_name: workspaceName });
       if (error) throw error;
       workspaceId = data as string;
     }
-    const { error } = await supabase
-      .from("entities")
-      .insert({ workspace_id: workspaceId, name: entityName, entity_type: entityType });
-    if (error) throw error;
+    // Submitting twice (or coming back to this page) must not add a second owner.
+    const { count } = await supabase
+      .from("entities").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId);
+    if (!count) {
+      const { error } = await supabase
+        .from("entities")
+        .insert({ workspace_id: workspaceId, name: entityName, entity_type: entityType });
+      if (error) throw error;
+    }
+    // Drop the browser's cached "no workspace yet, go to onboarding" redirect for /app.
+    revalidatePath("/", "layout");
     redirect("/app/properties");
   });
 }

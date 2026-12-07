@@ -1,9 +1,28 @@
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Card, Field, Input, Select } from "@/components/ui";
 import { completeOnboarding } from "@/lib/actions/portfolio";
+import { requireUser } from "@/lib/auth";
 import { PRODUCT_NAME } from "@/lib/config";
 
 export default function OnboardingPage() {
+  return (
+    <Suspense>
+      <Onboarding />
+    </Suspense>
+  );
+}
+
+/** Already set up? Go straight to the app instead of asking again. */
+async function Onboarding() {
+  const { supabase } = await requireUser();
+  const { data: workspace } = await supabase.from("workspaces").select("id").limit(1).maybeSingle();
+  if (workspace) {
+    const { count } = await supabase
+      .from("entities").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id);
+    if (count) redirect("/app");
+  }
   return (
     <main className="mx-auto w-full max-w-lg flex-1 px-6 py-16">
       <h1 className="text-2xl font-semibold tracking-tight">Welcome to {PRODUCT_NAME}</h1>
