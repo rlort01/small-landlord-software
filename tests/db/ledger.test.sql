@@ -238,11 +238,31 @@ set local role authenticated;
 -- Owner sees their data.
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', true);
 select pg_temp.assert_eq((select count(*)::int from public.properties), 2, 'owner sees properties');
+select pg_temp.assert_eq((select count(*)::int from public.workspace_members), 1, 'owner sees membership without policy recursion');
+select pg_temp.assert_eq((select count(*)::int from public.workspaces), 1, 'owner sees workspace');
+update public.workspaces set name = 'Renamed' where id = (select ws from fx);
+select pg_temp.assert_eq((select name from public.workspaces), 'Renamed', 'owner can rename workspace');
 select pg_temp.assert_eq((select count(*)::int > 0 from public.journal_lines), true, 'owner sees ledger');
+
+-- Creating an entity as a signed-in owner seeds its chart of accounts.
+insert into public.entities (workspace_id, name) values ((select ws from fx), 'Birch LLC');
+select pg_temp.assert_eq(
+  (select count(*)::int from public.gl_accounts a join public.entities e on e.id = a.entity_id where e.name = 'Birch LLC'),
+  34, 'chart seeded for an entity created through the API');
+
+-- The ledger is append-only through the API.
+select pg_temp.expect_error($q$ update public.journal_lines set memo = 'x' $q$, 'permission denied');
+
+-- Internal functions are not callable over the API.
+select pg_temp.expect_error($q$ select public.seed_chart_of_accounts('10000000-0000-0000-0000-000000000001') $q$, 'permission denied');
 
 -- A stranger sees nothing and cannot post.
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b2', true);
 select pg_temp.assert_eq((select count(*)::int from public.workspaces), 0, 'stranger sees no workspaces');
+select pg_temp.assert_eq((select count(*)::int from public.workspace_members), 0, 'stranger sees no members');
+select pg_temp.expect_error(format($q$
+  insert into public.workspace_members (workspace_id, user_id) values (%L, '00000000-0000-0000-0000-0000000000b2')
+$q$, (select ws from fx)), 'row-level security');
 select pg_temp.assert_eq((select count(*)::int from public.journal_lines), 0, 'stranger sees no ledger');
 select pg_temp.assert_eq((select count(*)::int from public.gl_account_balances), 0, 'stranger sees no balances');
 select pg_temp.expect_error($q$
@@ -258,12 +278,18 @@ select pg_temp.assert_eq(
   (select count(*)::int from public.journal_lines where lease_id <> '50000000-0000-0000-0000-000000000001'),
   0, 'tenant sees no other lease lines');
 select pg_temp.assert_eq(
-  (select count(*)::int from public.journal_lines where public.gl_account_system_key(gl_account_id) = 'rent_income'),
+  (select count(*)::int from public.journal_lines where private.gl_account_system_key(gl_account_id) = 'rent_income'),
   0, 'tenant cannot see income lines');
 select pg_temp.assert_eq(
   (select balance_cents from public.lease_ledger where lease_id = '50000000-0000-0000-0000-000000000001'
     order by entry_date desc limit 1),
   50000::bigint, 'tenant sees own running balance');
 
+reset role;
+set local role anon;
+select pg_temp.expect_error($q$ select count(*) from public.properties $q$, 'permission denied');
+select pg_temp.expect_error($q$ select count(*) from public.rent_roll $q$, 'permission denied');
+select pg_temp.expect_error($q$ select private.is_workspace_member('00000000-0000-0000-0000-000000000000') $q$, 'permission denied');
+select pg_temp.expect_error($q$ select public.post_journal_entry('10000000-0000-0000-0000-000000000001', '2026-03-01', 'adjustment', '[]') $q$, 'permission denied');
 reset role;
 rollback;

@@ -13,7 +13,6 @@ run() { psql -q -v ON_ERROR_STOP=1 -X -d "$DB" -f "$1" >/dev/null; }
 
 run tests/db/00_supabase_shim.sql
 for f in supabase/migrations/*.sql; do run "$f"; done
-run tests/db/99_grants.sql
 
 status=0
 for t in tests/db/*.test.sql; do

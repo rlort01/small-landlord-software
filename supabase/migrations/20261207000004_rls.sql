@@ -18,6 +18,13 @@ language sql stable security definer set search_path = public as $$
        and role in ('owner', 'admin', 'bookkeeper'))
 $$;
 
+create or replace function public.is_workspace_owner(p_workspace_id uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.workspace_members
+     where workspace_id = p_workspace_id and user_id = auth.uid() and role = 'owner')
+$$;
+
 create or replace function public.is_lease_tenant(p_lease_id uuid) returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (
@@ -52,17 +59,19 @@ alter table public.workspaces enable row level security;
 create policy workspaces_select on public.workspaces for select to authenticated
   using (public.is_workspace_member(id));
 create policy workspaces_update on public.workspaces for update to authenticated
-  using (exists (select 1 from public.workspace_members m
-                  where m.workspace_id = workspaces.id and m.user_id = auth.uid() and m.role = 'owner'));
+  using (public.is_workspace_owner(id));
 
 alter table public.workspace_members enable row level security;
 create policy workspace_members_select on public.workspace_members for select to authenticated
   using (public.is_workspace_member(workspace_id));
-create policy workspace_members_owner_write on public.workspace_members for all to authenticated
-  using (exists (select 1 from public.workspace_members m
-                  where m.workspace_id = workspace_members.workspace_id and m.user_id = auth.uid() and m.role = 'owner'))
-  with check (exists (select 1 from public.workspace_members m
-                  where m.workspace_id = workspace_members.workspace_id and m.user_id = auth.uid() and m.role = 'owner'));
+-- Only owners manage membership. Helpers are security definer so these
+-- policies never query workspace_members under RLS (which would recurse).
+create policy workspace_members_owner_insert on public.workspace_members for insert to authenticated
+  with check (public.is_workspace_owner(workspace_id));
+create policy workspace_members_owner_update on public.workspace_members for update to authenticated
+  using (public.is_workspace_owner(workspace_id)) with check (public.is_workspace_owner(workspace_id));
+create policy workspace_members_owner_delete on public.workspace_members for delete to authenticated
+  using (public.is_workspace_owner(workspace_id));
 
 -- Standard member policies for portfolio tables.
 do $$
@@ -120,4 +129,5 @@ create policy gl_accounts_tenant_select on public.gl_accounts for select to auth
 revoke execute on function public.is_workspace_member(uuid) from anon;
 revoke execute on function public.is_workspace_writer(uuid) from anon;
 revoke execute on function public.is_lease_tenant(uuid) from anon;
+revoke execute on function public.is_workspace_owner(uuid) from anon;
 revoke execute on function public.gl_account_system_key(uuid) from anon;
