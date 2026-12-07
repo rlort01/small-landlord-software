@@ -29,7 +29,9 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
-  if (!user && (path.startsWith("/app") || path.startsWith("/onboarding") || (path.startsWith("/portal") && path !== "/portal/no-access"))) {
+  // Note "/apply" (public rental applications) also starts with "/app", so match whole segments.
+  const under = (prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
+  if (!user && (under("/app") || under("/onboarding") || (under("/portal") && path !== "/portal/no-access"))) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.searchParams.set("next", path);
