@@ -53,6 +53,7 @@ async function PropertyList() {
     .from("properties")
     .select("id, name, city, state, entities(name), units(count)")
     .is("archived_at", null)
+    .is("units.archived_at", null)
     .order("name");
   if (error) throw new Error(error.message);
   return (

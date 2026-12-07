@@ -5,6 +5,7 @@ import { ActionForm } from "@/components/action-form";
 import { Badge, Card, EmptyState, Field, Input, PageHeader, Table, Td } from "@/components/ui";
 import { requireWorkspace } from "@/lib/auth";
 import { createUnit } from "@/lib/actions/portfolio";
+import { RemoveUnitButton, RestoreUnitButton } from "@/components/unit-actions";
 import { money } from "@/lib/format";
 
 export default function PropertyPage({ params, searchParams }: PageProps<"/app/properties/[id]">) {
@@ -32,6 +33,13 @@ async function Property({ params, searchParams }: PageProps<"/app/properties/[id
     .eq("property_id", id)
     .order("unit_label");
 
+  const { data: archived } = await supabase
+    .from("units")
+    .select("id, label, archived_at")
+    .eq("property_id", id)
+    .not("archived_at", "is", null)
+    .order("label");
+
   return (
     <>
       <PageHeader
@@ -55,11 +63,34 @@ async function Property({ params, searchParams }: PageProps<"/app/properties/[id
                 <Td className="text-right">
                   {u.lease_id
                     ? <Link className="text-emerald-700 hover:underline" href={`/app/leases/${u.lease_id}`}>Ledger</Link>
-                    : <Link className="text-emerald-700 hover:underline" href={`/app/leases/new?unit=${u.unit_id}`}>Add lease</Link>}
+                    : (
+                      <span className="inline-flex items-center gap-4">
+                        <Link className="text-emerald-700 hover:underline" href={`/app/leases/new?unit=${u.unit_id}`}>Add lease</Link>
+                        <RemoveUnitButton unitId={u.unit_id} label={u.unit_label} />
+                      </span>
+                    )}
                 </Td>
               </tr>
             ))}
           </Table>
+          <p className="mt-3 text-xs text-zinc-500">
+            Removing a unit deletes it if it was never used. A unit with lease or ledger history is archived instead,
+            so your records stay intact. Archived units don&apos;t count toward your plan. End a lease before removing its unit.
+          </p>
+          {!!archived?.length && (
+            <div className="mt-6">
+              <h3 className="mb-2 text-sm font-medium text-zinc-700">Archived units</h3>
+              <Table head={["Unit", "Archived", ""]}>
+                {archived.map((a) => (
+                  <tr key={a.id}>
+                    <Td className="text-zinc-500">{a.label}</Td>
+                    <Td className="text-zinc-500">{new Date(a.archived_at as string).toLocaleDateString("en-US")}</Td>
+                    <Td className="text-right"><RestoreUnitButton unitId={a.id} /></Td>
+                  </tr>
+                ))}
+              </Table>
+            </div>
+          )}
         </Card>
         <Card title="Add a unit">
           <ActionForm action={createUnit} submitLabel="Add unit">

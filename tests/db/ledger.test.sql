@@ -231,6 +231,24 @@ select pg_temp.expect_error(format($q$
 $q$, (select ws from fx)), 'leases_one_active_per_unit');
 
 -- ---------------------------------------------------------------------------
+-- Removing units: delete mistakes, archive units with history
+-- ---------------------------------------------------------------------------
+select pg_temp.expect_error($q$ delete from public.units where id = '30000000-0000-0000-0000-000000000001' $q$, 'archive it instead');
+select pg_temp.expect_error($q$ update public.units set archived_at = now() where id = '30000000-0000-0000-0000-000000000001' $q$, 'active lease');
+delete from public.units where property_id = '20000000-0000-0000-0000-000000000001' and label = 'U8';
+select pg_temp.assert_eq((select count(*)::int from public.units where label = 'U8'), 0, 'unit added by mistake is deleted');
+update public.units set archived_at = now() where property_id = '20000000-0000-0000-0000-000000000001' and label = 'U7';
+select pg_temp.assert_eq((select count(*)::int from public.rent_roll where unit_label = 'U7'), 0, 'archived unit leaves the rent roll');
+select pg_temp.expect_error(format($q$
+  insert into public.leases (workspace_id, unit_id, start_date, rent_cents)
+  select %L, id, '2026-06-01', 100000 from public.units where label = 'U7'
+$q$, (select ws from fx)), 'Unit is archived');
+-- Archived and deleted units free up doors under the plan limit.
+insert into public.units (workspace_id, property_id, label)
+select (select ws from fx), '20000000-0000-0000-0000-000000000001', 'U' || g from generate_series(11, 12) g;
+select pg_temp.expect_error($q$ update public.units set archived_at = null where label = 'U7' $q$, 'Door limit');
+
+-- ---------------------------------------------------------------------------
 -- Row level security
 -- ---------------------------------------------------------------------------
 set local role authenticated;
@@ -242,6 +260,9 @@ select pg_temp.assert_eq((select count(*)::int from public.workspace_members), 1
 select pg_temp.assert_eq((select count(*)::int from public.workspaces), 1, 'owner sees workspace');
 update public.workspaces set name = 'Renamed' where id = (select ws from fx);
 select pg_temp.assert_eq((select name from public.workspaces), 'Renamed', 'owner can rename workspace');
+delete from public.units where label = 'U12';
+select pg_temp.assert_eq((select count(*)::int from public.units where label = 'U12'), 0, 'owner can delete a unit with no history');
+select pg_temp.expect_error($q$ delete from public.units where id = '30000000-0000-0000-0000-000000000001' $q$, 'archive it instead');
 select pg_temp.assert_eq((select count(*)::int > 0 from public.journal_lines), true, 'owner sees ledger');
 
 -- Creating an entity as a signed-in owner seeds its chart of accounts.
