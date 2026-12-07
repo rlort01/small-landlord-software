@@ -141,7 +141,7 @@ export async function createTenant(_prev: ActionState, form: FormData): Promise<
 export async function removeUnit(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
     const { supabase } = await requireWorkspace();
-    const unitId = uuid(form, "unit_id", { required: true })!;
+    const unitId = uuid(form, "id", { required: true })!;
     const { data: unit, error: unitError } = await supabase
       .from("units").select("id, property_id").eq("id", unitId).maybeSingle();
     if (unitError) throw unitError;
@@ -175,7 +175,7 @@ export async function removeUnit(_prev: ActionState, form: FormData): Promise<Ac
 export async function restoreUnit(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
     const { supabase } = await requireWorkspace();
-    const unitId = uuid(form, "unit_id", { required: true })!;
+    const unitId = uuid(form, "id", { required: true })!;
     const { data, error } = await supabase
       .from("units").update({ archived_at: null }).eq("id", unitId).select("property_id").maybeSingle();
     if (error) throw error;
@@ -184,5 +184,56 @@ export async function restoreUnit(_prev: ActionState, form: FormData): Promise<A
     revalidatePath("/app/properties");
     revalidatePath("/app");
     return { ok: "Unit restored." };
+  });
+}
+
+/**
+ * Remove an owner entity. One with no ledger entries and no leases (added by
+ * mistake) is deleted with its unused properties and units. Anything else is
+ * archived together with its properties and units; its books are kept.
+ */
+export async function removeEntity(_prev: ActionState, form: FormData): Promise<ActionState> {
+  return handle(async () => {
+    const { supabase } = await requireWorkspace();
+    const entityId = uuid(form, "id", { required: true })!;
+    const { data: props, error: propsError } = await supabase
+      .from("properties").select("id, units(id, leases(id))").eq("entity_id", entityId);
+    if (propsError) throw propsError;
+    const hasLeases = (props ?? []).some((p) =>
+      (p.units as unknown as { leases: unknown[] }[]).some((u) => u.leases.length > 0));
+    const entries = await supabase
+      .from("journal_entries").select("id", { count: "exact", head: true }).eq("entity_id", entityId);
+    if (entries.error) throw entries.error;
+
+    let message: string;
+    if (!hasLeases && (entries.count ?? 0) === 0) {
+      const { error } = await supabase.from("entities").delete().eq("id", entityId);
+      if (error) throw error;
+      message = "Entity deleted.";
+    } else {
+      const { error } = await supabase.from("entities").update({ archived_at: new Date().toISOString() }).eq("id", entityId);
+      if (error) throw error;
+      message = "Entity archived with its properties. Its books are kept for your records.";
+    }
+    revalidatePath("/app/entities");
+    revalidatePath("/app/properties");
+    revalidatePath("/app");
+    return { ok: message };
+  });
+}
+
+/** Bring an archived entity back, with the properties and units archived along with it. */
+export async function restoreEntity(_prev: ActionState, form: FormData): Promise<ActionState> {
+  return handle(async () => {
+    const { supabase } = await requireWorkspace();
+    const entityId = uuid(form, "id", { required: true })!;
+    const { data, error } = await supabase
+      .from("entities").update({ archived_at: null }).eq("id", entityId).select("id").maybeSingle();
+    if (error) throw error;
+    if (!data) throw new FormError("That entity no longer exists.");
+    revalidatePath("/app/entities");
+    revalidatePath("/app/properties");
+    revalidatePath("/app");
+    return { ok: "Entity restored." };
   });
 }

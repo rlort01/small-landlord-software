@@ -243,6 +243,31 @@ select pg_temp.expect_error(format($q$
   insert into public.leases (workspace_id, unit_id, start_date, rent_cents)
   select %L, id, '2026-06-01', 100000 from public.units where label = 'U7'
 $q$, (select ws from fx)), 'Unit is archived');
+-- Entities: delete mistakes (with their unused properties), archive the rest.
+select pg_temp.expect_error($q$ delete from public.entities where id = '10000000-0000-0000-0000-000000000001' $q$, 'archive it instead');
+select pg_temp.expect_error($q$ update public.entities set archived_at = now() where id = '10000000-0000-0000-0000-000000000001' $q$, 'active leases');
+insert into public.entities (id, workspace_id, name) values ('10000000-0000-0000-0000-00000000000e', (select ws from fx), 'Mistake LLC');
+insert into public.properties (id, workspace_id, entity_id, name, address_line1, city, state, postal_code) values
+  ('20000000-0000-0000-0000-00000000000e', (select ws from fx), '10000000-0000-0000-0000-00000000000e', 'Oops', '1 Oops Rd', 'Austin', 'TX', '78701');
+insert into public.units (workspace_id, property_id, label) values ((select ws from fx), '20000000-0000-0000-0000-00000000000e', 'M1');
+delete from public.entities where id = '10000000-0000-0000-0000-00000000000e';
+select pg_temp.assert_eq((select count(*)::int from public.properties where id = '20000000-0000-0000-0000-00000000000e'), 0, 'deleting an unused entity removes its properties');
+select pg_temp.assert_eq((select count(*)::int from public.units where label = 'M1'), 0, 'deleting an unused entity removes its units');
+
+insert into public.entities (id, workspace_id, name) values ('10000000-0000-0000-0000-00000000000f', (select ws from fx), 'Pine LLC');
+insert into public.properties (id, workspace_id, entity_id, name, address_line1, city, state, postal_code) values
+  ('20000000-0000-0000-0000-00000000000f', (select ws from fx), '10000000-0000-0000-0000-00000000000f', 'Pine', '1 Pine Rd', 'Austin', 'TX', '78701');
+insert into public.units (id, workspace_id, property_id, label) values
+  ('30000000-0000-0000-0000-00000000000f', (select ws from fx), '20000000-0000-0000-0000-00000000000f', 'P1');
+insert into public.leases (workspace_id, unit_id, status, start_date, rent_cents)
+  values ((select ws from fx), '30000000-0000-0000-0000-00000000000f', 'ended', '2025-01-01', 100000);
+select pg_temp.expect_error($q$ delete from public.entities where id = '10000000-0000-0000-0000-00000000000f' $q$, 'archive it instead');
+update public.entities set archived_at = now() where id = '10000000-0000-0000-0000-00000000000f';
+select pg_temp.assert_eq((select archived_at is not null from public.units where id = '30000000-0000-0000-0000-00000000000f'), true, 'archiving an entity archives its units');
+select pg_temp.assert_eq((select count(*)::int from public.rent_roll where entity_id = '10000000-0000-0000-0000-00000000000f'), 0, 'archived entity leaves the rent roll');
+update public.entities set archived_at = null where id = '10000000-0000-0000-0000-00000000000f';
+select pg_temp.assert_eq((select count(*)::int from public.rent_roll where entity_id = '10000000-0000-0000-0000-00000000000f'), 1, 'restoring an entity restores its units');
+update public.entities set archived_at = now() where id = '10000000-0000-0000-0000-00000000000f';
 -- Archived and deleted units free up doors under the plan limit.
 insert into public.units (workspace_id, property_id, label)
 select (select ws from fx), '20000000-0000-0000-0000-000000000001', 'U' || g from generate_series(11, 12) g;
@@ -255,13 +280,19 @@ set local role authenticated;
 
 -- Owner sees their data.
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', true);
-select pg_temp.assert_eq((select count(*)::int from public.properties), 2, 'owner sees properties');
+select pg_temp.assert_eq((select count(*)::int from public.properties where archived_at is null), 2, 'owner sees properties');
 select pg_temp.assert_eq((select count(*)::int from public.workspace_members), 1, 'owner sees membership without policy recursion');
 select pg_temp.assert_eq((select count(*)::int from public.workspaces), 1, 'owner sees workspace');
 update public.workspaces set name = 'Renamed' where id = (select ws from fx);
 select pg_temp.assert_eq((select name from public.workspaces), 'Renamed', 'owner can rename workspace');
 delete from public.units where label = 'U12';
 select pg_temp.assert_eq((select count(*)::int from public.units where label = 'U12'), 0, 'owner can delete a unit with no history');
+insert into public.entities (id, workspace_id, name) values ('10000000-0000-0000-0000-0000000000dd', (select ws from fx), 'Typo LLC');
+delete from public.entities where id = '10000000-0000-0000-0000-0000000000dd';
+select pg_temp.assert_eq((select count(*)::int from public.entities where id = '10000000-0000-0000-0000-0000000000dd'), 0, 'owner can delete an unused entity');
+update public.entities set archived_at = null where id = '10000000-0000-0000-0000-00000000000f';
+select pg_temp.assert_eq((select count(*)::int from public.units where id = '30000000-0000-0000-0000-00000000000f' and archived_at is null), 1, 'owner can restore an entity');
+update public.entities set archived_at = now() where id = '10000000-0000-0000-0000-00000000000f';
 select pg_temp.expect_error($q$ delete from public.units where id = '30000000-0000-0000-0000-000000000001' $q$, 'archive it instead');
 select pg_temp.assert_eq((select count(*)::int > 0 from public.journal_lines), true, 'owner sees ledger');
 
