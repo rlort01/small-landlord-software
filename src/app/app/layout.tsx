@@ -3,6 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import { requireWorkspace } from "@/lib/auth";
 import { signOut } from "@/lib/actions/auth";
 import { PRODUCT_NAME } from "@/lib/config";
+import { SkipChat } from "@/components/skip-chat";
 
 const nav = [
   { href: "/app", label: "Dashboard" },
@@ -39,6 +40,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         </div>
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8">{children}</main>
+      <SkipChat mode="owner" />
     </div>
   );
 }

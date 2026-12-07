@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { signOut } from "@/lib/actions/auth";
 import { PRODUCT_NAME } from "@/lib/config";
+import { SkipChat } from "@/components/skip-chat";
 
 const nav = [
   { href: "/portal", label: "Home" },
@@ -26,6 +27,7 @@ export default function PortalLayout({ children }: { children: ReactNode }) {
         </div>
       </header>
       <main className="mx-auto w-full max-w-4xl flex-1 px-6 py-8">{children}</main>
+      <SkipChat mode="tenant" />
     </div>
   );
 }
