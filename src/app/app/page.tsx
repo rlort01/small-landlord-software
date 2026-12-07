@@ -21,6 +21,8 @@ export default function DashboardPage({ searchParams }: PageProps<"/app">) {
 
 type TenantLink = { id: string; name: string };
 
+const PRIORITY_RANK: Record<string, number> = { emergency: 0, high: 1, normal: 2, low: 3 };
+
 const link = "hover:underline";
 const dash = (params: Record<string, string>) => {
   const q = new URLSearchParams(params).toString();
@@ -36,7 +38,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/app">["se
   const today = todayIso();
   const year = Number(today.slice(0, 4));
 
-  const [roll, entitiesRes, banksRes, schedRes, billsRes] = await Promise.all([
+  const [roll, entitiesRes, banksRes, schedRes, billsRes, maintRes] = await Promise.all([
     supabase.from("rent_roll")
       .select("entity_id, property_id, property_name, unit_id, unit_label, lease_id, end_date, rent_cents, market_rent_cents, balance_due_cents, deposit_held_cents, is_vacant")
       .order("property_name").order("unit_label").returns<RollRow[]>(),
@@ -44,6 +46,8 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/app">["se
     supabase.from("gl_accounts").select("id, entity_id").eq("is_bank_account", true).is("archived_at", null),
     supabase.from("schedule_e_summary").select("entity_id, account_type, amount_cents").eq("tax_year", year),
     supabase.from("bills").select("id, entity_id, payee, amount_cents, due_date").eq("status", "open").order("due_date"),
+    supabase.from("maintenance_requests").select("id, title, priority, status, created_at, properties(name), units(label)")
+      .in("status", ["new", "scheduled", "in_progress", "waiting"]).order("created_at"),
   ]);
   if (roll.error) throw new Error(roll.error.message);
   const rows = roll.data ?? [];
@@ -75,6 +79,9 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/app">["se
   const openBills = billsRes.data ?? [];
   const overdueBills = openBills.filter((b) => b.due_date && b.due_date < today);
 
+  const maint = ((maintRes.data ?? []) as unknown as { id: string; title: string; priority: string; status: string; created_at: string; properties: { name: string }; units: { label: string } | null }[])
+    .sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] || a.created_at.localeCompare(b.created_at));
+  const urgent = maint.filter((m) => m.priority === "emergency" || m.priority === "high");
   const s = summarize(rows, today);
   const limit = PLAN_DOOR_LIMITS[workspace.plan];
   const totalCash = sum([...cashBy.values()]);
@@ -92,11 +99,12 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/app">["se
   return (
     <div className="space-y-6">
       {/* Portfolio KPIs: every tile drills into the matching list. */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Stat label="Doors" value={`${s.doors} / ${limit}`} hint={`${PLAN_LABELS[workspace.plan]} plan · ${entities.length} owner${entities.length === 1 ? "" : "s"}`} href="/app/properties" />
         <Stat label="Occupancy" value={s.occupancyPct === null ? "—" : `${s.occupancyPct}%`} hint={`${s.occupied} occupied, ${s.vacant} vacant`} href={dash({ view: "vacant" })} />
         <Stat label="Monthly rent" value={money(s.monthlyRentCents)} hint={s.vacantMarketRentCents ? `${money(s.vacantMarketRentCents)} more if vacancies fill` : "Active leases"} href={dash({ view: "occupied" })} />
         <Stat label="Balance due" value={money(s.balanceDueCents)} hint={`${s.owingCount} tenant${s.owingCount === 1 ? "" : "s"} owe · ${money(s.depositsHeldCents)} deposits held`} href={dash({ view: "owed" })} />
+        <Stat label="Open maintenance" value={maint.length} hint={urgent.length ? `${urgent.length} urgent` : "Nothing urgent"} href={urgent.length ? "/app/maintenance?filter=emergency" : "/app/maintenance"} />
         <Stat label="Leases ending soon" value={s.expiringCount} hint="Within 60 days" href={dash({ view: "expiring" })} />
         <Stat label="Cash in bank" value={money(totalCash)} hint={`${bankIds.length} account${bankIds.length === 1 ? "" : "s"}`} href={acct("/app/accounting")} />
         <Stat label={`Net income ${year}`} value={money(totalNet)} hint="Income minus expenses, year to date" href={acct("/app/accounting/reports")} />
@@ -104,7 +112,15 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/app">["se
       </div>
 
       {/* What needs attention today. */}
-      <div className="grid gap-6 lg:grid-cols-4">
+      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-5">
+        <AttentionCard title="Maintenance" count={maint.length} href="/app/maintenance" empty="No open requests.">
+          {maint.slice(0, 5).map((m) => (
+            <li key={m.id} className="flex justify-between gap-2">
+              <Link className={link} href={`/app/maintenance/${m.id}`}>{m.title}<span className="text-zinc-500"> · {m.properties.name}{m.units ? ` ${m.units.label}` : ""}</span></Link>
+              {(m.priority === "emergency" || m.priority === "high") && <Badge tone={m.priority === "emergency" ? "red" : "amber"}>{m.priority}</Badge>}
+            </li>
+          ))}
+        </AttentionCard>
         <AttentionCard title="Tenants who owe" count={owing.length} href={dash({ view: "owed" })} empty="Nobody owes rent.">
           {owing.slice(0, 5).map((r) => (
             <li key={r.unit_id} className="flex justify-between gap-2">

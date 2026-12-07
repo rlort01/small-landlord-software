@@ -8,6 +8,7 @@ import { Badge, Card, EmptyState, PageHeader, Stat, Table, Td } from "@/componen
 import { removeVendor, restoreVendor, updateVendor } from "@/lib/actions/vendors";
 import { requireWorkspace } from "@/lib/auth";
 import { money, shortDate, todayIso } from "@/lib/format";
+import { STATUSES } from "@/lib/maintenance";
 import { necThresholdCents } from "@/lib/vendors";
 import { VendorFields } from "../fields";
 
@@ -27,12 +28,13 @@ async function Vendor({ params }: { params: PageProps<"/app/vendors/[id]">["para
   const { data: v } = await supabase.from("vendors").select("*").eq("id", id).maybeSingle();
   if (!v) notFound();
 
-  const [{ data: totals }, { data: bills }, { data: lines }] = await Promise.all([
+  const [{ data: totals }, { data: bills }, { data: lines }, { data: jobs }] = await Promise.all([
     supabase.from("vendor_1099_totals").select("tax_year, paid_cents").eq("vendor_id", id).order("tax_year", { ascending: false }),
     supabase.from("bills").select("id, entity_id, bill_date, due_date, amount_cents, status, paid_on, memo").eq("vendor_id", id).order("bill_date", { ascending: false }),
     supabase.from("ledger_lines")
       .select("id, entity_id, entry_date, description, account_name, debit_cents, credit_cents, property_id")
       .eq("vendor_id", id).eq("account_type", "expense").order("entry_date", { ascending: false }).limit(200),
+    supabase.from("maintenance_requests").select("id, title, status, created_at, properties(name)").eq("vendor_id", id).order("created_at", { ascending: false }).limit(50),
   ]);
   const thisYear = Number((totals ?? []).find((t) => t.tax_year === year)?.paid_cents ?? 0);
   const open = (bills ?? []).filter((b) => b.status === "open");
@@ -63,6 +65,18 @@ async function Vendor({ params }: { params: PageProps<"/app/vendors/[id]">["para
       </div>
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
+          <Card title="Maintenance jobs">
+            <Table head={["Opened", "Job", "Property", "Status"]} empty={!jobs?.length && <EmptyState>No jobs assigned yet.</EmptyState>}>
+              {(jobs ?? []).map((j) => (
+                <tr key={j.id}>
+                  <Td>{shortDate(j.created_at)}</Td>
+                  <Td><Link className="hover:underline" href={`/app/maintenance/${j.id}`}>{j.title}</Link></Td>
+                  <Td className="text-zinc-500">{(j.properties as unknown as { name: string }).name}</Td>
+                  <Td>{STATUSES[j.status as keyof typeof STATUSES]}</Td>
+                </tr>
+              ))}
+            </Table>
+          </Card>
           <Card title="Payments">
             <Table head={["Date", "Description", "Category", "Amount"]} empty={!lines?.length && <EmptyState>No payments recorded yet.</EmptyState>}>
               {(lines ?? []).map((l) => (

@@ -129,10 +129,60 @@ update public.vendors set archived_at = now() where id = '61000000-0000-0000-000
 select pg_temp.assert_eq((select paid_cents from public.vendor_1099_totals where vendor_id = '61000000-0000-0000-0000-000000000001' and tax_year = 2026),
   45000::bigint, 'archived vendor still reports for 1099');
 
+-- Maintenance: owner request, costs as bill and expense, tenant access.
+insert into public.units (id, workspace_id, property_id, label) values
+  ('31000000-0000-0000-0000-000000000001', (select ws from fx), '21000000-0000-0000-0000-000000000001', 'Main');
+insert into public.tenants (id, workspace_id, first_name, last_name, user_id) values
+  ('41000000-0000-0000-0000-000000000001', (select ws from fx), 'Tia', 'Tenant', null);
+insert into public.leases (id, workspace_id, unit_id, status, start_date, rent_cents) values
+  ('51000000-0000-0000-0000-000000000001', (select ws from fx), '31000000-0000-0000-0000-000000000001', 'active', '2026-01-01', 200000);
+insert into public.lease_tenants (lease_id, tenant_id, workspace_id, is_primary) values
+  ('51000000-0000-0000-0000-000000000001', '41000000-0000-0000-0000-000000000001', (select ws from fx), true);
+
+insert into public.maintenance_requests (id, workspace_id, property_id, unit_id, title, category, priority)
+values ('81000000-0000-0000-0000-000000000001', (select ws from fx), '21000000-0000-0000-0000-000000000001',
+        '31000000-0000-0000-0000-000000000001', 'Leaking kitchen faucet', 'plumbing', 'high');
+select pg_temp.assert_eq((select entity_id from public.maintenance_requests where id = '81000000-0000-0000-0000-000000000001'),
+  '11000000-0000-0000-0000-000000000001'::uuid, 'request picks up its owner from the property');
+select pg_temp.expect_error($q$ update public.maintenance_requests set status = 'completed' where id = '81000000-0000-0000-0000-000000000001' $q$, 'maintenance_requests_check');
+update public.maintenance_requests set status = 'completed', completed_on = '2026-02-12', vendor_id = '61000000-0000-0000-0000-000000000001'
+ where id = '81000000-0000-0000-0000-000000000001';
+update public.bills set maintenance_request_id = '81000000-0000-0000-0000-000000000001' where id = '71000000-0000-0000-0000-000000000001';
+insert into public.maintenance_updates (workspace_id, request_id, body)
+values ((select ws from fx), '81000000-0000-0000-0000-000000000001', 'Replaced cartridge.');
+insert into public.maintenance_updates (workspace_id, request_id, body, visible_to_tenant)
+values ((select ws from fx), '81000000-0000-0000-0000-000000000001', 'Owner-only note.', false);
+select pg_temp.expect_error(format($q$
+  insert into public.maintenance_requests (workspace_id, property_id, unit_id, title)
+  values (%L, '21000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000099', 'Wrong unit') $q$, (select ws from fx)), 'foreign key|does not belong');
+
+-- Tenant sees and opens requests only on their own lease.
+reset role;
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000001c3', 'tia@example.com');
+update public.tenants set user_id = '00000000-0000-0000-0000-0000000001c3' where id = '41000000-0000-0000-0000-000000000001';
+update public.maintenance_requests set lease_id = '51000000-0000-0000-0000-000000000001' where id = '81000000-0000-0000-0000-000000000001';
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000001c3', true);
+select pg_temp.assert_eq((select count(*)::int from public.maintenance_requests), 1, 'tenant sees their request');
+select pg_temp.assert_eq((select count(*)::int from public.maintenance_updates), 1, 'tenant sees only tenant-visible updates');
+insert into public.maintenance_requests (workspace_id, property_id, lease_id, title)
+values ((select ws from fx), '21000000-0000-0000-0000-000000000001', '51000000-0000-0000-0000-000000000001', 'Smoke alarm chirping');
+select pg_temp.assert_eq((select unit_id from public.maintenance_requests where title = 'Smoke alarm chirping'),
+  '31000000-0000-0000-0000-000000000001'::uuid, 'tenant request is pinned to their unit');
+select pg_temp.expect_error(format($q$
+  insert into public.maintenance_requests (workspace_id, property_id, lease_id, title, vendor_id)
+  values (%L, '21000000-0000-0000-0000-000000000001', '51000000-0000-0000-0000-000000000001', 'Pick my vendor', '61000000-0000-0000-0000-000000000001') $q$,
+  (select ws from fx)), 'row-level security');
+update public.maintenance_requests set status = 'canceled' where title = 'Smoke alarm chirping';
+select pg_temp.assert_eq((select status from public.maintenance_requests where title = 'Smoke alarm chirping'), 'new', 'tenant cannot change a request');
+select pg_temp.assert_eq((select count(*)::int from public.bills), 0, 'tenant sees no bills');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000001a1', true);
+
 -- Strangers see nothing; nobody deletes bills.
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000001b2', true);
 select pg_temp.assert_eq((select count(*)::int from public.bills), 0, 'stranger sees no bills');
 select pg_temp.assert_eq((select count(*)::int from public.ledger_lines), 0, 'stranger sees no ledger lines');
+select pg_temp.assert_eq((select count(*)::int from public.maintenance_requests), 0, 'stranger sees no maintenance');
 select pg_temp.assert_eq((select count(*)::int from public.profit_and_loss('11000000-0000-0000-0000-000000000001', '2026-01-01', '2026-12-31')), 0, 'stranger gets an empty P&L');
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000001a1', true);
 select pg_temp.expect_error($q$ delete from public.bills $q$, 'permission denied');

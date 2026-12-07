@@ -8,6 +8,7 @@ const nav = [
   { href: "/app", label: "Dashboard" },
   { href: "/app/properties", label: "Properties" },
   { href: "/app/tenants", label: "Tenants" },
+  { href: "/app/maintenance", label: "Maintenance" },
   { href: "/app/vendors", label: "Vendors" },
   { href: "/app/accounting", label: "Accounting" },
   { href: "/app/entities", label: "Owners & LLCs" },

@@ -52,6 +52,7 @@ async function Unit({ params }: { params: PageProps<"/app/units/[id]">["params"]
         action={
           <div className="flex items-center gap-4">
             {unit.archived_at && <Badge>Archived</Badge>}
+            <Link className="text-sm text-emerald-700 hover:underline" href={`/app/maintenance?unit=${unit.id}`}>Report an issue</Link>
             <Link className="text-sm text-emerald-700 hover:underline" href={`/app/properties/${property.id}`}>View property</Link>
             {!active && !unit.archived_at && <ButtonLink href={`/app/leases/new?unit=${unit.id}`}>Add lease</ButtonLink>}
           </div>
