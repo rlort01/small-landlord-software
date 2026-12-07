@@ -5,6 +5,7 @@ import { signOut } from "@/lib/actions/auth";
 import { SkipLogo } from "@/components/brand";
 import { FEATURES } from "@/lib/features";
 import { SkipChat } from "@/components/skip-chat";
+import { BetaBanner } from "@/components/beta-banner";
 
 const allNav = [
   { href: "/app", label: "Dashboard" },
@@ -25,6 +26,7 @@ const nav = allNav.filter((n) => !("feature" in n) || FEATURES[n.feature]);
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex flex-1 flex-col bg-tan dark:bg-black">
+      <BetaBanner />
       <header className="border-b border-line bg-white dark:border-zinc-800 dark:bg-zinc-950">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-6 py-3">
           <Link href="/app" aria-label="SkipPM dashboard"><SkipLogo size={26} /></Link>
