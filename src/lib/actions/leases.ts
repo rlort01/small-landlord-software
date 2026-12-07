@@ -4,8 +4,9 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireWorkspace } from "@/lib/auth";
 import { type ActionState, FormError, dollars, handle, integer, isoDate, text, uuid } from "@/lib/forms";
-import { rentChargesThrough, type LeaseTerms } from "@/lib/leases/charges";
-import { chargeDeposit, chargeTenant, receivePayment, type LeaseContext } from "@/lib/ledger/posting";
+import type { LeaseTerms } from "@/lib/leases/charges";
+import { syncLease } from "@/lib/jobs/lease-charges";
+import { receivePayment, type LeaseContext } from "@/lib/ledger/posting";
 import { postEntry } from "@/lib/ledger/post";
 import { todayIso } from "@/lib/format";
 
@@ -51,29 +52,6 @@ async function loadLeaseContext(
       lateFeeAmount: Number(data.late_fee_amount),
     },
   };
-}
-
-/**
- * Posts the deposit and every rent charge due through today. Safe to call
- * repeatedly: each entry carries an idempotency key, so nothing is charged twice.
- */
-async function postCharges(supabase: Awaited<ReturnType<typeof requireWorkspace>>["supabase"], leaseId: string, depositCents: number) {
-  const { ctx, terms } = await loadLeaseContext(supabase, leaseId);
-  if (depositCents > 0) await postEntry(supabase, chargeDeposit(ctx, terms.startDate, depositCents));
-  for (const c of rentChargesThrough(terms, todayIso())) {
-    await postEntry(
-      supabase,
-      chargeTenant({
-        lease: ctx,
-        date: c.dueDate,
-        amountCents: c.amountCents,
-        income: "rent_income",
-        sourceType: "rent_charge",
-        memo: `Rent ${c.period}${c.prorated ? " (prorated)" : ""}`,
-        idempotencyKey: c.idempotencyKey,
-      }),
-    );
-  }
 }
 
 export async function createLease(_prev: ActionState, form: FormData): Promise<ActionState> {
@@ -135,19 +113,18 @@ export async function createLease(_prev: ActionState, form: FormData): Promise<A
       throw ltError;
     }
 
-    await postCharges(supabase, lease.id, depositCents);
+    await syncLease(supabase, lease.id, todayIso());
     revalidatePath("/app");
     redirect(`/app/leases/${lease.id}`);
   });
 }
 
-/** Re-runs charge posting for a lease (e.g. after the month turns). Idempotent. */
+/** Posts anything due now for a lease, including late fees. Idempotent. */
 export async function syncLeaseCharges(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
     const { supabase } = await requireWorkspace();
     const leaseId = uuid(form, "lease_id", { required: true })!;
-    const { data } = await supabase.from("leases").select("deposit_cents").eq("id", leaseId).single();
-    await postCharges(supabase, leaseId, Number(data?.deposit_cents ?? 0));
+    await syncLease(supabase, leaseId, todayIso());
     revalidatePath(`/app/leases/${leaseId}`);
     return { ok: "Charges are up to date." };
   });
