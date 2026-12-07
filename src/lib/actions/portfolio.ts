@@ -132,3 +132,57 @@ export async function createTenant(_prev: ActionState, form: FormData): Promise<
     return { ok: "Tenant added." };
   });
 }
+
+/**
+ * Remove a unit from management. A unit with no leases and no ledger history
+ * (added by mistake) is deleted. Anything else is archived: hidden from the
+ * rent roll and door count, with its history kept for taxes.
+ */
+export async function removeUnit(_prev: ActionState, form: FormData): Promise<ActionState> {
+  return handle(async () => {
+    const { supabase } = await requireWorkspace();
+    const unitId = uuid(form, "unit_id", { required: true })!;
+    const { data: unit, error: unitError } = await supabase
+      .from("units").select("id, property_id").eq("id", unitId).maybeSingle();
+    if (unitError) throw unitError;
+    if (!unit) throw new FormError("That unit no longer exists.");
+
+    const [leases, lines] = await Promise.all([
+      supabase.from("leases").select("id", { count: "exact", head: true }).eq("unit_id", unitId),
+      supabase.from("journal_lines").select("id", { count: "exact", head: true }).eq("unit_id", unitId),
+    ]);
+    if (leases.error) throw leases.error;
+    if (lines.error) throw lines.error;
+
+    let message: string;
+    if ((leases.count ?? 0) === 0 && (lines.count ?? 0) === 0) {
+      const { error } = await supabase.from("units").delete().eq("id", unitId);
+      if (error) throw error;
+      message = "Unit deleted.";
+    } else {
+      const { error } = await supabase.from("units").update({ archived_at: new Date().toISOString() }).eq("id", unitId);
+      if (error) throw error;
+      message = "Unit archived. Its leases and ledger are kept for your records.";
+    }
+    revalidatePath(`/app/properties/${unit.property_id}`);
+    revalidatePath("/app/properties");
+    revalidatePath("/app");
+    return { ok: message };
+  });
+}
+
+/** Bring an archived unit back under management (counts toward the door limit again). */
+export async function restoreUnit(_prev: ActionState, form: FormData): Promise<ActionState> {
+  return handle(async () => {
+    const { supabase } = await requireWorkspace();
+    const unitId = uuid(form, "unit_id", { required: true })!;
+    const { data, error } = await supabase
+      .from("units").update({ archived_at: null }).eq("id", unitId).select("property_id").maybeSingle();
+    if (error) throw error;
+    if (!data) throw new FormError("That unit no longer exists.");
+    revalidatePath(`/app/properties/${data.property_id}`);
+    revalidatePath("/app/properties");
+    revalidatePath("/app");
+    return { ok: "Unit restored." };
+  });
+}

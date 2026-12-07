@@ -81,6 +81,9 @@ export async function handle(fn: () => Promise<ActionState | void>): Promise<Act
 
 export function friendlyDbError(msg: string): string {
   if (/Door limit reached/i.test(msg)) return msg.replace(/^.*?(Door limit reached)/i, "$1") + ". Upgrade your plan to add more units.";
+  if (/Unit has an active lease/i.test(msg)) return "This unit has an active lease. End the lease before removing the unit.";
+  if (/archive it instead/i.test(msg)) return "This unit has lease or ledger history, so it can only be archived.";
+  if (/Unit is archived/i.test(msg)) return "That unit is archived. Restore it on its property page before adding a lease.";
   if (/leases_one_active_per_unit/.test(msg)) return "That unit already has an active lease. End it before starting a new one.";
   if (/properties_.*_fkey|violates foreign key/.test(msg)) return "That record is in use and can't be changed this way.";
   if (/duplicate key.*units_property_id_label/.test(msg)) return "This property already has a unit with that name.";
