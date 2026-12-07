@@ -56,7 +56,7 @@ async function Property({ params, searchParams }: PageProps<"/app/properties/[id
           <Table head={["Unit", "Status", "Rent", "Balance", ""]} empty={!units?.length && <EmptyState>No units yet.</EmptyState>}>
             {(units ?? []).map((u) => (
               <tr key={u.unit_id}>
-                <Td className="font-medium">{u.unit_label}</Td>
+                <Td className="font-medium"><Link className="hover:underline" href={`/app/units/${u.unit_id}`}>{u.unit_label}</Link></Td>
                 <Td>{u.is_vacant ? <Badge tone="amber">Vacant</Badge> : <Badge tone="green">{u.tenant_names}</Badge>}</Td>
                 <Td className="tabular-nums">{u.rent_cents ? money(u.rent_cents) : u.market_rent_cents ? `${money(u.market_rent_cents)} market` : "—"}</Td>
                 <Td className="tabular-nums">{u.lease_id ? money(u.balance_due_cents) : "—"}</Td>
@@ -83,7 +83,7 @@ async function Property({ params, searchParams }: PageProps<"/app/properties/[id
               <Table head={["Unit", "Archived", ""]}>
                 {archived.map((a) => (
                   <tr key={a.id}>
-                    <Td className="text-zinc-500">{a.label}</Td>
+                    <Td className="text-zinc-500"><Link className="hover:underline" href={`/app/units/${a.id}`}>{a.label}</Link></Td>
                     <Td className="text-zinc-500">{new Date(a.archived_at as string).toLocaleDateString("en-US")}</Td>
                     <Td className="text-right"><RestoreButton action={restoreUnit} id={a.id} /></Td>
                   </tr>

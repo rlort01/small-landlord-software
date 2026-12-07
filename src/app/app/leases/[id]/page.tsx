@@ -27,7 +27,7 @@ async function Lease({ params }: { params: PageProps<"/app/leases/[id]">["params
   const { data: lease } = await supabase
     .from("leases")
     .select(`id, status, start_date, end_date, rent_cents, rent_due_day, deposit_cents,
-             units(label, properties(id, name)), lease_tenants(tenants(first_name, last_name))`)
+             units(id, label, properties(id, name)), lease_tenants(tenants(id, first_name, last_name))`)
     .eq("id", id)
     .maybeSingle();
   if (!lease) notFound();
@@ -41,8 +41,8 @@ async function Lease({ params }: { params: PageProps<"/app/leases/[id]">["params
     supabase.from("lease_balances").select("balance_due_cents, deposit_held_cents").eq("lease_id", id).maybeSingle(),
   ]);
 
-  const unit = lease.units as unknown as { label: string; properties: { id: string; name: string } };
-  const names = ((lease.lease_tenants ?? []) as unknown as { tenants: { first_name: string; last_name: string } }[])
+  const unit = lease.units as unknown as { id: string; label: string; properties: { id: string; name: string } };
+  const names = ((lease.lease_tenants ?? []) as unknown as { tenants: { id: string; first_name: string; last_name: string } }[])
     .map((lt) => `${lt.tenants.first_name} ${lt.tenants.last_name}`).join(", ");
 
   return (
@@ -50,7 +50,15 @@ async function Lease({ params }: { params: PageProps<"/app/leases/[id]">["params
       <PageHeader
         title={names || "Lease"}
         description={`${unit.properties.name} · ${unit.label} · ${shortDate(lease.start_date)} to ${lease.end_date ? shortDate(lease.end_date) : "month to month"}`}
-        action={<Link className="text-sm text-emerald-700 hover:underline" href={`/app/properties/${unit.properties.id}`}>View property</Link>}
+        action={
+          <div className="flex flex-wrap gap-4 text-sm">
+            {((lease.lease_tenants ?? []) as unknown as { tenants: { id: string; first_name: string } }[]).map((lt) => (
+              <Link key={lt.tenants.id} className="text-emerald-700 hover:underline" href={`/app/tenants/${lt.tenants.id}`}>{lt.tenants.first_name}&apos;s profile</Link>
+            ))}
+            <Link className="text-emerald-700 hover:underline" href={`/app/units/${unit.id}`}>Unit {unit.label}</Link>
+            <Link className="text-emerald-700 hover:underline" href={`/app/properties/${unit.properties.id}`}>{unit.properties.name}</Link>
+          </div>
+        }
       />
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <Stat label="Balance due" value={money(balance?.balance_due_cents)} />
