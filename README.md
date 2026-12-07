@@ -1,4 +1,6 @@
-# Small Landlord Software
+# Project Doors (working name)
+
+The product name lives in `src/lib/config.ts` (`PRODUCT_NAME`, or set `NEXT_PUBLIC_PRODUCT_NAME`) so it can be changed in one place.
 
 Affordable property management for **self-managing owners with 50 or fewer doors**: rent collection, leases, a tenant portal, maintenance, and real accounting per LLC, for a flat monthly price. Owners only; there is no third-party property manager mode and no trust accounting.
 
@@ -40,6 +42,18 @@ The database enforces these, so no app bug can break the books:
 Posting rules for business events (rent, deposits, payments, payouts, expenses, move-out deposit settlement, owner transfers) live in `src/lib/ledger/posting.ts`. Rent schedules, proration and late fees live in `src/lib/leases/charges.ts`.
 
 Reports are SQL views: `gl_account_balances`, `lease_ledger`, `lease_balances`, `rent_roll`, `schedule_e_summary`, `vendor_1099_totals`.
+
+## App
+
+- `/login`: email and password sign-in and sign-up (Supabase Auth); `/auth/confirm` handles email links.
+- `/onboarding`: creates the workspace and the first owning entity.
+- `/app`: dashboard with door count, occupancy, rent and balance due, plus the rent roll.
+- `/app/properties`, `/app/properties/[id]`: properties and units.
+- `/app/tenants`, `/app/entities`: tenants and owners/LLCs.
+- `/app/leases/new`: creates a lease and posts the deposit and all rent due so far to the ledger.
+- `/app/leases/[id]`: tenant ledger with running balance, record cash/check payments, post charges due.
+
+`src/proxy.ts` refreshes the session and redirects signed-out visitors; pages and actions check the user again and RLS enforces access in the database.
 
 ## Development
 
