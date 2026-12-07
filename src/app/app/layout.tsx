@@ -2,30 +2,44 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { requireWorkspace } from "@/lib/auth";
 import { signOut } from "@/lib/actions/auth";
-import { PRODUCT_NAME } from "@/lib/config";
+import { SkipLogo } from "@/components/brand";
+import { FEATURES } from "@/lib/features";
+import { SkipChat } from "@/components/skip-chat";
+import { BetaBanner } from "@/components/beta-banner";
+import { FeedbackLink } from "@/components/feedback-link";
 
-const nav = [
+const allNav = [
   { href: "/app", label: "Dashboard" },
   { href: "/app/properties", label: "Properties" },
+  { href: "/app/applications", label: "Applications" },
   { href: "/app/tenants", label: "Tenants" },
   { href: "/app/maintenance", label: "Maintenance" },
   { href: "/app/vendors", label: "Vendors" },
   { href: "/app/accounting", label: "Accounting" },
+  { href: "/app/screening", label: "Screening", feature: "screening" },
+  { href: "/app/compliance", label: "State rules", feature: "stateRules" },
+  { href: "/app/templates", label: "Templates" },
   { href: "/app/entities", label: "Owners & LLCs" },
+  { href: "/app/billing", label: "Billing" },
 ] as const;
+const nav = allNav.filter((n) => !("feature" in n) || FEATURES[n.feature]);
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-1 flex-col bg-zinc-50 dark:bg-black">
-      <header className="border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
+    <div className="flex flex-1 flex-col bg-tan dark:bg-black">
+      <BetaBanner />
+      <header className="border-b border-line bg-white dark:border-zinc-800 dark:bg-zinc-950">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-6 py-3">
-          <Link href="/app" className="font-semibold">{PRODUCT_NAME}</Link>
+          <Link href="/app" aria-label="SkipPM dashboard"><SkipLogo size={26} /></Link>
           <nav className="flex flex-wrap gap-4 text-sm text-zinc-600 dark:text-zinc-400">
             {nav.map((n) => (
               <Link key={n.href} href={n.href} className="hover:text-zinc-900 dark:hover:text-white">{n.label}</Link>
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-3 text-sm text-zinc-500">
+            <FeedbackLink />
+            <Link href="/guide" className="hover:text-zinc-900 dark:hover:text-white">Guide</Link>
+            <Suspense><Bell /></Suspense>
             <Suspense><WorkspaceName /></Suspense>
             <form action={signOut}>
               <button className="hover:text-zinc-900 dark:hover:text-white">Sign out</button>
@@ -34,6 +48,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         </div>
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8">{children}</main>
+      <SkipChat mode="owner" />
     </div>
   );
 }
@@ -41,4 +56,15 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 async function WorkspaceName() {
   const { workspace } = await requireWorkspace();
   return <span>{workspace.name}</span>;
+}
+
+async function Bell() {
+  const { supabase, user } = await requireWorkspace();
+  const { count } = await supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", user.id).is("read_at", null);
+  return (
+    <Link href="/app/notifications" className="relative hover:text-zinc-900 dark:hover:text-white" aria-label={`Notifications${count ? `, ${count} unread` : ""}`}>
+      Notifications
+      {!!count && <span className="ml-1 rounded-full bg-brand-700 px-1.5 py-0.5 text-xs font-medium text-white">{count}</span>}
+    </Link>
+  );
 }

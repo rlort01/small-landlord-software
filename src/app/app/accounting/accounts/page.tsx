@@ -48,7 +48,7 @@ async function Accounts({ searchParams }: { searchParams: PageProps<"/app/accoun
                     <Td className="tabular-nums text-zinc-500">{a.code}</Td>
                     <Td>
                       <Link className="hover:underline" href={withEntity("/app/accounting/transactions", entityId, { account: a.gl_account_id })}>{a.name}</Link>
-                      {a.is_bank_account && <span className="ml-2 text-xs text-emerald-700">bank</span>}
+                      {a.is_bank_account && <span className="ml-2 text-xs text-brand-700">bank</span>}
                     </Td>
                     <Td className="text-xs text-zinc-500">{a.schedule_e_line ? `Line ${a.schedule_e_line}` : ""}</Td>
                     <Td className="tabular-nums">{money(a.balance_cents)}</Td>

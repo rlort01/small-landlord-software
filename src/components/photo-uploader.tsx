@@ -3,11 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { addPhotos } from "@/lib/actions/maintenance";
+import { addTenantPhotos } from "@/lib/actions/portal";
 import { PHOTO_MAX_BYTES, PHOTO_TYPES, photoPath } from "@/lib/maintenance";
 import { createClient } from "@/lib/supabase/client";
 
 /** Uploads photos straight to private storage, then records them on the request. */
-export function PhotoUploader({ workspaceId, requestId }: { workspaceId: string; requestId: string }) {
+export function PhotoUploader({ workspaceId, requestId, asTenant = false }: { workspaceId: string; requestId: string; asTenant?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -27,7 +28,7 @@ export function PhotoUploader({ workspaceId, requestId }: { workspaceId: string;
       paths.push(path);
     }
     if (paths.length) {
-      const res = await addPhotos(requestId, paths);
+      const res = await (asTenant ? addTenantPhotos : addPhotos)(requestId, paths);
       setMessage(res?.error ?? res?.ok ?? null);
       router.refresh();
     }
@@ -36,7 +37,7 @@ export function PhotoUploader({ workspaceId, requestId }: { workspaceId: string;
 
   return (
     <div className="space-y-2">
-      <label className="inline-flex cursor-pointer items-center rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-900">
+      <label className="inline-flex cursor-pointer items-center rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-brand-50 dark:border-zinc-700 dark:hover:bg-zinc-900">
         {busy ? "Uploading…" : "Add photos"}
         <input type="file" accept="image/*" multiple capture="environment" className="sr-only" disabled={busy}
           onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />

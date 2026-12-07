@@ -76,11 +76,11 @@ async function RequestList({ searchParams }: { searchParams: PageProps<"/app/mai
       <Card>
         <div className="mb-4 flex flex-wrap gap-2 text-sm">
           {(Object.keys(FILTERS) as Filter[]).map((f) => (
-            <Link key={f} href={href(f)} className={`rounded-full border px-3 py-1 ${f === filter ? "border-emerald-700 bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : "border-zinc-300 text-zinc-600 dark:border-zinc-700"}`}>
+            <Link key={f} href={href(f)} className={`rounded-full border px-3 py-1 ${f === filter ? "border-brand-700 bg-brand-50 text-brand-800 dark:bg-brand-950 dark:text-brand-200" : "border-zinc-300 text-zinc-600 dark:border-zinc-700"}`}>
               {FILTERS[f]} ({all.filter((r) => match(r, f)).length})
             </Link>
           ))}
-          {(propertyFilter || vendorFilter) && <Link href={`/app/maintenance?filter=${filter}`} className="px-2 py-1 text-emerald-700 hover:underline">Clear filter</Link>}
+          {(propertyFilter || vendorFilter) && <Link href={`/app/maintenance?filter=${filter}`} className="px-2 py-1 text-brand-700 hover:underline">Clear filter</Link>}
         </div>
         <Table head={["Request", "Where", "Priority", "Status", "Vendor", "Age", "Cost"]}
           empty={!shown.length && <EmptyState>{filter === "open" ? "No open requests. Nice." : "Nothing here."}</EmptyState>}>

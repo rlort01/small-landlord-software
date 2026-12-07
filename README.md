@@ -1,4 +1,6 @@
-# Project Doors (working name)
+# SkipPM
+
+Your properties. Your rent. Your way.
 
 The product name lives in `src/lib/config.ts` (`PRODUCT_NAME`, or set `NEXT_PUBLIC_PRODUCT_NAME`) so it can be changed in one place.
 

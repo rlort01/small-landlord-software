@@ -125,7 +125,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/app">["se
           {owing.slice(0, 5).map((r) => (
             <li key={r.unit_id} className="flex justify-between gap-2">
               <TenantNames list={tenants(r.lease_id)} fallback={`${r.property_name} ${r.unit_label}`} />
-              <Link className="tabular-nums text-red-700 hover:underline" href={`/app/leases/${r.lease_id}`}>{money(r.balance_due_cents)}</Link>
+              <Link className="tabular-nums text-alert hover:underline" href={`/app/leases/${r.lease_id}`}>{money(r.balance_due_cents)}</Link>
             </li>
           ))}
         </AttentionCard>
@@ -133,7 +133,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/app">["se
           {vacant.slice(0, 5).map((r) => (
             <li key={r.unit_id} className="flex justify-between gap-2">
               <Link className={link} href={`/app/units/${r.unit_id}`}>{r.property_name} · {r.unit_label}</Link>
-              <Link className="text-emerald-700 hover:underline" href={`/app/leases/new?unit=${r.unit_id}`}>Add lease</Link>
+              <Link className="text-brand-700 hover:underline" href={`/app/leases/new?unit=${r.unit_id}`}>Add lease</Link>
             </li>
           ))}
         </AttentionCard>
@@ -149,7 +149,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/app">["se
           {overdueBills.slice(0, 5).map((b) => (
             <li key={b.id} className="flex justify-between gap-2">
               <Link className={link} href={acct("/app/accounting/bills", b.entity_id)}>{b.payee}</Link>
-              <span className="tabular-nums text-red-700">{money(b.amount_cents)}</span>
+              <span className="tabular-nums text-alert">{money(b.amount_cents)}</span>
             </li>
           ))}
         </AttentionCard>
@@ -186,12 +186,12 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/app">["se
               const n = rows.filter((r) => matchesView(r, v, today) && (!entityFilter || r.entity_id === entityFilter)).length;
               return (
                 <Link key={v} href={dash({ ...(entityFilter ? { entity: entityFilter } : {}), ...(v === "all" ? {} : { view: v }) })}
-                  className={`rounded-full border px-3 py-1 ${v === view ? "border-emerald-700 bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : "border-zinc-300 text-zinc-600 hover:border-zinc-400 dark:border-zinc-700"}`}>
+                  className={`rounded-full border px-3 py-1 ${v === view ? "border-brand-700 bg-brand-50 text-brand-800 dark:bg-brand-950 dark:text-brand-200" : "border-zinc-300 text-zinc-600 hover:border-zinc-400 dark:border-zinc-700"}`}>
                   {VIEWS[v]} ({n})
                 </Link>
               );
             })}
-            {entityFilter && <Link href={dash(view === "all" ? {} : { view })} className="px-2 py-1 text-emerald-700 hover:underline">All owners</Link>}
+            {entityFilter && <Link href={dash(view === "all" ? {} : { view })} className="px-2 py-1 text-brand-700 hover:underline">All owners</Link>}
           </div>
           <Table head={["Property", "Unit", "Tenant", "Rent", "Lease ends", "Balance due", "Deposit"]}
             empty={visible.length === 0 && (rows.length === 0
@@ -229,7 +229,7 @@ function AttentionCard({ title, count, href, empty, children }: { title: string;
         <Link href={href} className={`text-sm tabular-nums ${count ? "text-zinc-900 dark:text-white" : "text-zinc-400"}`}>{count}</Link>
       </div>
       {count === 0 ? <p className="text-sm text-zinc-500">{empty}</p> : <ul className="space-y-2 text-sm">{children}</ul>}
-      {count > 5 && <Link href={href} className="mt-3 block text-sm text-emerald-700 hover:underline">See all {count}</Link>}
+      {count > 5 && <Link href={href} className="mt-3 block text-sm text-brand-700 hover:underline">See all {count}</Link>}
     </Card>
   );
 }

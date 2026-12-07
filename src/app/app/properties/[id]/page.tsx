@@ -7,6 +7,8 @@ import { requireWorkspace } from "@/lib/auth";
 import { createUnit, removeUnit, restoreUnit } from "@/lib/actions/portfolio";
 import { RemoveButton, RestoreButton } from "@/components/archive-controls";
 import { money } from "@/lib/format";
+import { DocumentsCard } from "@/components/documents-card";
+import { AccessCard, AssetsCard, PropertyDetailsCard, UtilitiesCard, type PropertyRow } from "@/components/property-sections";
 
 export default function PropertyPage({ params, searchParams }: PageProps<"/app/properties/[id]">) {
   return (
@@ -19,10 +21,10 @@ export default function PropertyPage({ params, searchParams }: PageProps<"/app/p
 async function Property({ params, searchParams }: PageProps<"/app/properties/[id]">) {
   const { id } = await params;
   const { unit_error } = await searchParams;
-  const { supabase } = await requireWorkspace();
+  const { supabase, workspace } = await requireWorkspace();
   const { data: property } = await supabase
     .from("properties")
-    .select("id, name, address_line1, address_line2, city, state, postal_code, entities(name)")
+    .select("*, entities(name)")
     .eq("id", id)
     .maybeSingle();
   if (!property) notFound();
@@ -33,6 +35,7 @@ async function Property({ params, searchParams }: PageProps<"/app/properties/[id
     .eq("property_id", id)
     .order("unit_label");
 
+  const unitOptions = (units ?? []).map((u) => ({ id: u.unit_id as string, label: u.unit_label as string }));
   const { data: archived } = await supabase
     .from("units")
     .select("id, label, archived_at")
@@ -62,10 +65,10 @@ async function Property({ params, searchParams }: PageProps<"/app/properties/[id
                 <Td className="tabular-nums">{u.lease_id ? money(u.balance_due_cents) : "—"}</Td>
                 <Td className="text-right">
                   {u.lease_id
-                    ? <Link className="text-emerald-700 hover:underline" href={`/app/leases/${u.lease_id}`}>Ledger</Link>
+                    ? <Link className="text-brand-700 hover:underline" href={`/app/leases/${u.lease_id}`}>Ledger</Link>
                     : (
                       <span className="inline-flex items-center gap-4">
-                        <Link className="text-emerald-700 hover:underline" href={`/app/leases/new?unit=${u.unit_id}`}>Add lease</Link>
+                        <Link className="text-brand-700 hover:underline" href={`/app/leases/new?unit=${u.unit_id}`}>Add lease</Link>
                         <RemoveButton action={removeUnit} id={u.unit_id} label={u.unit_label} />
                       </span>
                     )}
@@ -103,6 +106,16 @@ async function Property({ params, searchParams }: PageProps<"/app/properties/[id
             <Field label="Market rent"><Input name="market_rent" inputMode="decimal" placeholder="1,500" /></Field>
           </ActionForm>
         </Card>
+      </div>
+      <div className="mt-6 space-y-6">
+        <PropertyDetailsCard p={property as unknown as PropertyRow} />
+        <div className="grid gap-6 lg:grid-cols-2">
+          <DocumentsCard supabase={supabase} workspaceId={workspace.id} scope={{ propertyId: property.id }} title="Photos" photos />
+          <DocumentsCard supabase={supabase} workspaceId={workspace.id} scope={{ propertyId: property.id }} />
+        </div>
+        <UtilitiesCard supabase={supabase} propertyId={property.id} units={unitOptions} />
+        <AssetsCard supabase={supabase} propertyId={property.id} units={unitOptions} />
+        <AccessCard supabase={supabase} propertyId={property.id} units={unitOptions} />
       </div>
     </>
   );

@@ -81,7 +81,7 @@ async function Overview({ searchParams }: { searchParams: PageProps<"/app/accoun
               ))}
             </Table>
             <div className="mt-3 text-right">
-              <Link className="text-sm text-emerald-700 hover:underline" href={withEntity("/app/accounting/transactions", entity.id)}>All transactions</Link>
+              <Link className="text-sm text-brand-700 hover:underline" href={withEntity("/app/accounting/transactions", entity.id)}>All transactions</Link>
             </div>
           </Card>
 

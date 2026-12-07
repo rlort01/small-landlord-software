@@ -51,8 +51,8 @@ async function Vendor({ params }: { params: PageProps<"/app/vendors/[id]">["para
         action={
           <div className="flex items-center gap-4 text-sm">
             {v.archived_at && <Badge>Archived</Badge>}
-            {v.phone && <a className="text-emerald-700 hover:underline" href={`tel:${v.phone}`}>Call</a>}
-            {v.email && <a className="text-emerald-700 hover:underline" href={`mailto:${v.email}`}>Email</a>}
+            {v.phone && <a className="text-brand-700 hover:underline" href={`tel:${v.phone}`}>Call</a>}
+            {v.email && <a className="text-brand-700 hover:underline" href={`mailto:${v.email}`}>Email</a>}
             {v.archived_at ? <RestoreButton action={restoreVendor} id={v.id} /> : <RemoveButton action={removeVendor} id={v.id} label={v.name} />}
           </div>
         }
