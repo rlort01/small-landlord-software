@@ -1,0 +1,286 @@
+/**
+ * Posting rules: turn business events into balanced journal entries.
+ * The database enforces the same invariants again; these builders exist so the
+ * app never sends an entry the database would reject, and so the rules are
+ * unit-testable in one place.
+ */
+import { type Cents, assertCents } from "../money";
+import type { IsoDate } from "../dates";
+import type { ExpenseAccountKey, IncomeAccountKey, SystemAccountKey } from "./accounts";
+
+export type SourceType =
+  | "rent_charge" | "recurring_charge" | "late_fee" | "payment" | "payment_fee"
+  | "deposit_charge" | "deposit_refund" | "deposit_applied"
+  | "expense" | "bill" | "bill_payment"
+  | "owner_contribution" | "owner_distribution"
+  | "opening_balance" | "adjustment" | "reversal";
+
+export interface Dimensions {
+  propertyId?: string;
+  unitId?: string;
+  leaseId?: string;
+  tenantId?: string;
+  vendorId?: string;
+}
+
+export interface JournalLineDraft extends Dimensions {
+  /** System key or account code. */
+  account: SystemAccountKey | string;
+  debitCents?: Cents;
+  creditCents?: Cents;
+  memo?: string;
+}
+
+export interface JournalEntryDraft {
+  entityId: string;
+  entryDate: IsoDate;
+  sourceType: SourceType;
+  memo?: string;
+  sourceId?: string;
+  idempotencyKey?: string;
+  lines: JournalLineDraft[];
+}
+
+export class UnbalancedEntryError extends Error {}
+
+/** Throws unless the entry has 2+ lines, each one-sided and positive, and debits equal credits. */
+export function validateEntry(entry: JournalEntryDraft): JournalEntryDraft {
+  if (entry.lines.length < 2) throw new UnbalancedEntryError("A journal entry needs at least two lines");
+  let debits = 0;
+  let credits = 0;
+  for (const line of entry.lines) {
+    const d = line.debitCents ?? 0;
+    const c = line.creditCents ?? 0;
+    assertCents(d, "debit");
+    assertCents(c, "credit");
+    if (d < 0 || c < 0) throw new UnbalancedEntryError("Amounts must be positive");
+    if ((d > 0) === (c > 0)) {
+      throw new UnbalancedEntryError(`Line on ${line.account} must be either a debit or a credit`);
+    }
+    debits += d;
+    credits += c;
+  }
+  if (debits !== credits) {
+    throw new UnbalancedEntryError(`Entry is out of balance: debits ${debits} <> credits ${credits}`);
+  }
+  return entry;
+}
+
+function positive(amount: Cents, label: string) {
+  assertCents(amount, label);
+  if (amount <= 0) throw new Error(`${label} must be greater than zero`);
+}
+
+export interface LeaseContext {
+  entityId: string;
+  propertyId: string;
+  unitId: string;
+  leaseId: string;
+  tenantId?: string;
+}
+
+const leaseDims = (l: LeaseContext): Dimensions => ({
+  propertyId: l.propertyId,
+  unitId: l.unitId,
+  leaseId: l.leaseId,
+  tenantId: l.tenantId,
+});
+
+/** Charge a tenant: DR accounts receivable, CR income. */
+export function chargeTenant(args: {
+  lease: LeaseContext;
+  date: IsoDate;
+  amountCents: Cents;
+  income: IncomeAccountKey;
+  sourceType: Extract<SourceType, "rent_charge" | "recurring_charge" | "late_fee">;
+  memo: string;
+  idempotencyKey?: string;
+}): JournalEntryDraft {
+  positive(args.amountCents, "Charge");
+  const dims = leaseDims(args.lease);
+  return validateEntry({
+    entityId: args.lease.entityId,
+    entryDate: args.date,
+    sourceType: args.sourceType,
+    memo: args.memo,
+    sourceId: args.lease.leaseId,
+    idempotencyKey: args.idempotencyKey,
+    lines: [
+      { account: "accounts_receivable", debitCents: args.amountCents, ...dims },
+      { account: args.income, creditCents: args.amountCents, ...dims },
+    ],
+  });
+}
+
+/** Bill the security deposit: DR receivable, CR deposits held (a liability, never income). */
+export function chargeDeposit(lease: LeaseContext, date: IsoDate, amountCents: Cents): JournalEntryDraft {
+  positive(amountCents, "Deposit");
+  const dims = leaseDims(lease);
+  return validateEntry({
+    entityId: lease.entityId,
+    entryDate: date,
+    sourceType: "deposit_charge",
+    memo: "Security deposit",
+    sourceId: lease.leaseId,
+    idempotencyKey: `deposit:${lease.leaseId}`,
+    lines: [
+      { account: "accounts_receivable", debitCents: amountCents, ...dims },
+      { account: "security_deposits_held", creditCents: amountCents, ...dims },
+    ],
+  });
+}
+
+/**
+ * A tenant payment. Electronic payments land in "payments in transit" until the
+ * processor pays out; cash and checks go straight to operating cash. When the
+ * owner absorbs a processing fee (e.g. free ACH for tenants), it is booked as
+ * an expense against the same property.
+ */
+export function receivePayment(args: {
+  lease: LeaseContext;
+  date: IsoDate;
+  amountCents: Cents;
+  method: "ach" | "card" | "cash" | "check";
+  ownerPaidFeeCents?: Cents;
+  paymentId?: string;
+}): JournalEntryDraft {
+  positive(args.amountCents, "Payment");
+  const fee = args.ownerPaidFeeCents ?? 0;
+  assertCents(fee, "Fee");
+  if (fee < 0 || fee >= args.amountCents) throw new Error("Fee must be between zero and the payment amount");
+  const dims = leaseDims(args.lease);
+  const electronic = args.method === "ach" || args.method === "card";
+  const landing: SystemAccountKey = electronic ? "payments_in_transit" : "cash_operating";
+
+  const lines: JournalLineDraft[] = [
+    { account: landing, debitCents: args.amountCents - fee, propertyId: args.lease.propertyId },
+    { account: "accounts_receivable", creditCents: args.amountCents, ...dims },
+  ];
+  if (fee > 0) {
+    lines.push({ account: "payment_processing_fees", debitCents: fee, propertyId: args.lease.propertyId, memo: "Processing fee" });
+  }
+  return validateEntry({
+    entityId: args.lease.entityId,
+    entryDate: args.date,
+    sourceType: "payment",
+    memo: `${args.method.toUpperCase()} payment`,
+    sourceId: args.paymentId,
+    idempotencyKey: args.paymentId ? `payment:${args.paymentId}` : undefined,
+    lines,
+  });
+}
+
+/** Processor payout reaches the owner's bank: DR operating cash, CR payments in transit. */
+export function settlePayout(entityId: string, date: IsoDate, amountCents: Cents, payoutId: string): JournalEntryDraft {
+  positive(amountCents, "Payout");
+  return validateEntry({
+    entityId,
+    entryDate: date,
+    sourceType: "adjustment",
+    memo: "Processor payout",
+    sourceId: undefined,
+    idempotencyKey: `payout:${payoutId}`,
+    lines: [
+      { account: "cash_operating", debitCents: amountCents },
+      { account: "payments_in_transit", creditCents: amountCents },
+    ],
+  });
+}
+
+/** An expense paid directly from operating cash. */
+export function recordExpense(args: {
+  entityId: string;
+  date: IsoDate;
+  amountCents: Cents;
+  expense: ExpenseAccountKey;
+  propertyId?: string;
+  unitId?: string;
+  vendorId?: string;
+  memo: string;
+  paidFrom?: Extract<SystemAccountKey, "cash_operating" | "owner_contributions">;
+}): JournalEntryDraft {
+  positive(args.amountCents, "Expense");
+  const dims: Dimensions = { propertyId: args.propertyId, unitId: args.unitId, vendorId: args.vendorId };
+  return validateEntry({
+    entityId: args.entityId,
+    entryDate: args.date,
+    sourceType: "expense",
+    memo: args.memo,
+    lines: [
+      { account: args.expense, debitCents: args.amountCents, ...dims },
+      { account: args.paidFrom ?? "cash_operating", creditCents: args.amountCents, propertyId: args.propertyId },
+    ],
+  });
+}
+
+/**
+ * Settle the deposit at move-out. The deposit first covers any unpaid balance,
+ * then documented damages (income), and the rest is refunded to the tenant.
+ * Returns the refund amount alongside the entry.
+ */
+export function settleDepositAtMoveOut(args: {
+  lease: LeaseContext;
+  date: IsoDate;
+  depositHeldCents: Cents;
+  balanceDueCents: Cents;
+  damagesCents: Cents;
+}): { entry: JournalEntryDraft; refundCents: Cents; stillOwedCents: Cents } {
+  const { depositHeldCents: held, balanceDueCents: due, damagesCents: damages } = args;
+  for (const [v, l] of [[held, "Deposit"], [due, "Balance"], [damages, "Damages"]] as const) {
+    assertCents(v, l);
+    if (v < 0) throw new Error(`${l} cannot be negative`);
+  }
+  if (held === 0) throw new Error("No deposit is held for this lease");
+
+  const dims = leaseDims(args.lease);
+  const appliedToBalance = Math.min(held, due);
+  const appliedToDamages = Math.min(held - appliedToBalance, damages);
+  const refund = held - appliedToBalance - appliedToDamages;
+  const stillOwed = due - appliedToBalance + (damages - appliedToDamages);
+
+  const lines: JournalLineDraft[] = [{ account: "security_deposits_held", debitCents: held, ...dims }];
+  if (appliedToBalance > 0) lines.push({ account: "accounts_receivable", creditCents: appliedToBalance, ...dims, memo: "Deposit applied to balance" });
+  if (appliedToDamages > 0) lines.push({ account: "deposit_forfeiture_income", creditCents: appliedToDamages, ...dims, memo: "Deposit applied to damages" });
+  if (refund > 0) lines.push({ account: "cash_operating", creditCents: refund, propertyId: args.lease.propertyId, memo: "Deposit refund" });
+
+  return {
+    entry: validateEntry({
+      entityId: args.lease.entityId,
+      entryDate: args.date,
+      sourceType: refund > 0 ? "deposit_refund" : "deposit_applied",
+      memo: "Move-out deposit settlement",
+      sourceId: args.lease.leaseId,
+      idempotencyKey: `moveout:${args.lease.leaseId}`,
+      lines,
+    }),
+    refundCents: refund,
+    stillOwedCents: stillOwed,
+  };
+}
+
+/** Owner puts money in or takes money out. */
+export function ownerTransfer(args: {
+  entityId: string;
+  date: IsoDate;
+  amountCents: Cents;
+  direction: "contribution" | "distribution";
+  memo?: string;
+}): JournalEntryDraft {
+  positive(args.amountCents, "Amount");
+  const contribution = args.direction === "contribution";
+  return validateEntry({
+    entityId: args.entityId,
+    entryDate: args.date,
+    sourceType: contribution ? "owner_contribution" : "owner_distribution",
+    memo: args.memo ?? (contribution ? "Owner contribution" : "Owner distribution"),
+    lines: contribution
+      ? [
+          { account: "cash_operating", debitCents: args.amountCents },
+          { account: "owner_contributions", creditCents: args.amountCents },
+        ]
+      : [
+          { account: "owner_distributions", debitCents: args.amountCents },
+          { account: "cash_operating", creditCents: args.amountCents },
+        ],
+  });
+}
