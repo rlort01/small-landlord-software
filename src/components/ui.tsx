@@ -15,7 +15,7 @@ export function PageHeader({ title, description, action }: { title: string; desc
 
 export function Card({ title, children, className = "" }: { title?: string; children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-lg border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950 ${className}`}>
+    <section className={`rounded-lg border border-line bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950 ${className}`}>
       {title && <h2 className="mb-4 text-base font-semibold">{title}</h2>}
       {children}
     </section>
@@ -30,17 +30,19 @@ export function Stat({ label, value, hint, href }: { label: string; value: React
       {hint && <div className="mt-1 text-xs text-zinc-500">{hint}</div>}
     </>
   );
-  const box = "block rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950";
+  const box = "block rounded-lg border border-line bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950";
   return href
-    ? <Link href={href} className={`${box} transition hover:border-emerald-600 hover:shadow-sm`}>{body}</Link>
+    ? <Link href={href} className={`${box} transition hover:border-brand-600 hover:shadow-sm`}>{body}</Link>
     : <div className={box}>{body}</div>;
 }
 
 const buttonBase =
   "inline-flex items-center justify-center rounded-md px-3.5 py-2 text-sm font-medium transition disabled:opacity-50";
 const variants = {
-  primary: "bg-emerald-700 text-white hover:bg-emerald-800",
-  secondary: "border border-zinc-300 bg-white text-zinc-900 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100",
+  primary: "bg-brand-700 text-white hover:bg-brand-800",
+  // Coral Pop is for the main call to action; navy text keeps it readable.
+  cta: "bg-coral-500 font-semibold text-brand-900 hover:bg-coral-300",
+  secondary: "border border-zinc-300 bg-white text-zinc-900 hover:bg-brand-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100",
 };
 
 export function Button({ variant = "primary", className = "", ...props }: ComponentProps<"button"> & { variant?: keyof typeof variants }) {
@@ -52,7 +54,7 @@ export function ButtonLink({ variant = "primary", className = "", ...props }: Co
 }
 
 const inputClass =
-  "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600 dark:border-zinc-700 dark:bg-zinc-900";
+  "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:border-zinc-700 dark:bg-zinc-900";
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
@@ -76,7 +78,7 @@ export function Table({ head, children, empty }: { head: string[]; children: Rea
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
-        <thead className="border-b border-zinc-200 text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
+        <thead className="border-b border-line text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800">
           <tr>{head.map((h) => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-zinc-100 dark:divide-zinc-900">{children}</tbody>
@@ -97,7 +99,7 @@ export function EmptyState({ children }: { children: ReactNode }) {
 export function Badge({ tone = "zinc", children }: { tone?: "zinc" | "green" | "amber" | "red"; children: ReactNode }) {
   const tones = {
     zinc: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
-    green: "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
+    green: "bg-brand-50 text-brand-800 dark:bg-brand-950 dark:text-brand-300",
     amber: "bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
     red: "bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-300",
   };

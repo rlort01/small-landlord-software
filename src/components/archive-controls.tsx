@@ -10,7 +10,7 @@ const link = "text-sm font-medium hover:underline disabled:opacity-50";
 export function RemoveButton({ action, id, label }: { action: Action; id: string; label: string }) {
   const [confirming, setConfirming] = useState(false);
   const [state, formAction, pending] = useActionState(action, undefined);
-  if (state?.error) return <span role="alert" className="text-sm text-red-700">{state.error}</span>;
+  if (state?.error) return <span role="alert" className="text-sm text-alert">{state.error}</span>;
   if (!confirming) {
     return (
       <button type="button" className={`${link} text-zinc-500`} onClick={() => setConfirming(true)}>
@@ -22,7 +22,7 @@ export function RemoveButton({ action, id, label }: { action: Action; id: string
     <form action={formAction} className="inline-flex items-center gap-3">
       <input type="hidden" name="id" value={id} />
       <span className="text-sm text-zinc-600">Remove {label}?</span>
-      <button type="submit" disabled={pending} className={`${link} text-red-700`}>
+      <button type="submit" disabled={pending} className={`${link} text-alert`}>
         {pending ? "Removing…" : "Yes, remove"}
       </button>
       <button type="button" className={`${link} text-zinc-500`} onClick={() => setConfirming(false)}>
@@ -37,8 +37,8 @@ export function RestoreButton({ action, id }: { action: Action; id: string }) {
   return (
     <form action={formAction} className="inline-flex items-center gap-3">
       <input type="hidden" name="id" value={id} />
-      {state?.error && <span role="alert" className="text-sm text-red-700">{state.error}</span>}
-      <button type="submit" disabled={pending} className={`${link} text-emerald-700`}>
+      {state?.error && <span role="alert" className="text-sm text-alert">{state.error}</span>}
+      <button type="submit" disabled={pending} className={`${link} text-brand-700`}>
         {pending ? "Restoring…" : "Restore"}
       </button>
     </form>

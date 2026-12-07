@@ -49,7 +49,7 @@ async function Register({ searchParams }: { searchParams: PageProps<"/app/accoun
       <AccountingNav entities={ctx.entities} entityId={ctx.entity.id} current="/app/accounting/transactions" />
       <Card title={account ? `${account.code} · ${account.name} (balance ${money(account.balance_cents)})` : propertyId ? `Property: ${props.get(propertyId) ?? ""}` : "All transactions"}>
         {filtered && (
-          <p className="mb-3 text-sm"><Link className="text-emerald-700 hover:underline" href={withEntity("/app/accounting/transactions", ctx.entity.id)}>Clear filter</Link></p>
+          <p className="mb-3 text-sm"><Link className="text-brand-700 hover:underline" href={withEntity("/app/accounting/transactions", ctx.entity.id)}>Clear filter</Link></p>
         )}
         <Table head={["Date", "Type", "Description", "Account", "Property", "Debit", "Credit"]}
           empty={!data?.length && <EmptyState>No transactions yet.</EmptyState>}>

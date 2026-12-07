@@ -71,10 +71,10 @@ async function Lease({ params }: { params: PageProps<"/app/leases/[id]">["params
         action={
           <div className="flex flex-wrap gap-4 text-sm">
             {((lease.lease_tenants ?? []) as unknown as { tenants: { id: string; first_name: string } }[]).map((lt) => (
-              <Link key={lt.tenants.id} className="text-emerald-700 hover:underline" href={`/app/tenants/${lt.tenants.id}`}>{lt.tenants.first_name}&apos;s profile</Link>
+              <Link key={lt.tenants.id} className="text-brand-700 hover:underline" href={`/app/tenants/${lt.tenants.id}`}>{lt.tenants.first_name}&apos;s profile</Link>
             ))}
-            <Link className="text-emerald-700 hover:underline" href={`/app/units/${unit.id}`}>Unit {unit.label}</Link>
-            <Link className="text-emerald-700 hover:underline" href={`/app/properties/${unit.properties.id}`}>{unit.properties.name}</Link>
+            <Link className="text-brand-700 hover:underline" href={`/app/units/${unit.id}`}>Unit {unit.label}</Link>
+            <Link className="text-brand-700 hover:underline" href={`/app/properties/${unit.properties.id}`}>{unit.properties.name}</Link>
           </div>
         }
       />
@@ -161,7 +161,7 @@ async function Lease({ params }: { params: PageProps<"/app/leases/[id]">["params
               </Field>
             </div>
           </ActionForm>
-          <p className="mt-2 text-xs text-zinc-500"><Link className="text-emerald-700 hover:underline" href="/app/templates">Manage templates</Link></p>
+          <p className="mt-2 text-xs text-zinc-500"><Link className="text-brand-700 hover:underline" href="/app/templates">Manage templates</Link></p>
         </Card>
 
         <Card title={`Deposit and ${unitState} rules`}>
@@ -205,7 +205,7 @@ async function Lease({ params }: { params: PageProps<"/app/leases/[id]">["params
             ))}
           </ul>
           <details>
-            <summary className="cursor-pointer text-sm font-medium text-emerald-700">Add a co-tenant (signs the lease)</summary>
+            <summary className="cursor-pointer text-sm font-medium text-brand-700">Add a co-tenant (signs the lease)</summary>
             <ActionForm action={addCoTenant} submitLabel="Add co-tenant" className="mt-3 space-y-3">
               <input type="hidden" name="lease_id" value={lease.id} />
               <Field label="Existing tenant">
@@ -223,7 +223,7 @@ async function Lease({ params }: { params: PageProps<"/app/leases/[id]">["params
             </ActionForm>
           </details>
           <details className="mt-3">
-            <summary className="cursor-pointer text-sm font-medium text-emerald-700">Add an occupant (lives there, doesn&apos;t sign)</summary>
+            <summary className="cursor-pointer text-sm font-medium text-brand-700">Add an occupant (lives there, doesn&apos;t sign)</summary>
             <ActionForm action={addOccupant} submitLabel="Add occupant" className="mt-3 grid grid-cols-2 gap-3">
               <input type="hidden" name="lease_id" value={lease.id} />
               <Field label="Name"><Input name="name" required maxLength={120} /></Field>

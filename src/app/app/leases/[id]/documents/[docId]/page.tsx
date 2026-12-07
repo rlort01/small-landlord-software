@@ -35,7 +35,7 @@ async function Doc({ params }: { params: PageProps<"/app/leases/[id]/documents/[
     <>
       <PageHeader title={doc.title}
         description={`Created ${shortDate(doc.created_at)}${doc.sent_at ? ` · sent ${shortDate(doc.sent_at)}` : ""}${doc.completed_at ? ` · completed ${shortDate(doc.completed_at)}` : ""}`}
-        action={<div className="flex items-center gap-4"><Badge tone={tone}>{doc.status}</Badge><Link className="text-sm text-emerald-700 hover:underline" href={`/app/leases/${id}`}>Back to lease</Link></div>} />
+        action={<div className="flex items-center gap-4"><Badge tone={tone}>{doc.status}</Badge><Link className="text-sm text-brand-700 hover:underline" href={`/app/leases/${id}`}>Back to lease</Link></div>} />
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           {doc.status === "draft" ? (

@@ -34,7 +34,7 @@ export function VendorFields({ v = {}, full = true }: { v?: VendorValues; full?:
             <Field label="State"><Input name="state" maxLength={2} defaultValue={v.state ?? ""} /></Field>
             <Field label="ZIP"><Input name="postal_code" maxLength={10} defaultValue={v.postal_code ?? ""} /></Field>
           </div>
-          <fieldset className="space-y-3 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
+          <fieldset className="space-y-3 rounded-md border border-line p-3 dark:border-zinc-800">
             <legend className="px-1 text-sm font-medium">W-9 and 1099</legend>
             <Field label="Legal name (from W-9)"><Input name="legal_name" maxLength={200} defaultValue={v.legal_name ?? ""} /></Field>
             <Field label="Tax classification">

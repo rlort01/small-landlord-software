@@ -44,9 +44,9 @@ export default function NewLeasePage({ searchParams }: PageProps<"/app/leases/ne
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="prorate_first_month" defaultChecked /> Prorate a partial first month
           </label>
-          <div className="rounded-md bg-zinc-50 p-3 text-sm dark:bg-zinc-900">
+          <div className="rounded-md bg-brand-50 p-3 text-sm dark:bg-zinc-900">
             <p className="text-zinc-600 dark:text-zinc-400">
-              We check the deposit and late fee against the property&apos;s state rules (<a className="text-emerald-700 hover:underline" href="/app/compliance" target="_blank">see the rules</a>).
+              We check the deposit and late fee against the property&apos;s state rules (<a className="text-brand-700 hover:underline" href="/app/compliance" target="_blank">see the rules</a>).
               This is general information, not legal advice.
             </p>
             <label className="mt-2 flex items-center gap-2">

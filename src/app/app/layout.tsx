@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { requireWorkspace } from "@/lib/auth";
 import { signOut } from "@/lib/actions/auth";
-import { PRODUCT_NAME } from "@/lib/config";
+import { SkipLogo } from "@/components/brand";
 import { SkipChat } from "@/components/skip-chat";
 
 const nav = [
@@ -21,10 +21,10 @@ const nav = [
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-1 flex-col bg-zinc-50 dark:bg-black">
-      <header className="border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
+    <div className="flex flex-1 flex-col bg-tan dark:bg-black">
+      <header className="border-b border-line bg-white dark:border-zinc-800 dark:bg-zinc-950">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-6 py-3">
-          <Link href="/app" className="font-semibold">{PRODUCT_NAME}</Link>
+          <Link href="/app" aria-label="SkipPM dashboard"><SkipLogo size={26} /></Link>
           <nav className="flex flex-wrap gap-4 text-sm text-zinc-600 dark:text-zinc-400">
             {nav.map((n) => (
               <Link key={n.href} href={n.href} className="hover:text-zinc-900 dark:hover:text-white">{n.label}</Link>
@@ -56,7 +56,7 @@ async function Bell() {
   return (
     <Link href="/app/notifications" className="relative hover:text-zinc-900 dark:hover:text-white" aria-label={`Notifications${count ? `, ${count} unread` : ""}`}>
       Notifications
-      {!!count && <span className="ml-1 rounded-full bg-emerald-700 px-1.5 py-0.5 text-xs font-medium text-white">{count}</span>}
+      {!!count && <span className="ml-1 rounded-full bg-brand-700 px-1.5 py-0.5 text-xs font-medium text-white">{count}</span>}
     </Link>
   );
 }

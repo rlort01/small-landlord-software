@@ -53,7 +53,7 @@ async function VendorList({ searchParams }: { searchParams: PageProps<"/app/vend
   const shown = filter === "1099" ? needs1099 : filter === "missing_w9" ? missingW9 : active;
   const chip = (key: string, label: string, n: number) => (
     <Link href={`/app/vendors?${new URLSearchParams({ year: String(year), ...(key === "all" ? {} : { filter: key }) })}`}
-      className={`rounded-full border px-3 py-1 ${filter === key ? "border-emerald-700 bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : "border-zinc-300 text-zinc-600 dark:border-zinc-700"}`}>
+      className={`rounded-full border px-3 py-1 ${filter === key ? "border-brand-700 bg-brand-50 text-brand-800 dark:bg-brand-950 dark:text-brand-200" : "border-zinc-300 text-zinc-600 dark:border-zinc-700"}`}>
       {label} ({n})
     </Link>
   );

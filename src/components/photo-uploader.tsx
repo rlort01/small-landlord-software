@@ -37,7 +37,7 @@ export function PhotoUploader({ workspaceId, requestId, asTenant = false }: { wo
 
   return (
     <div className="space-y-2">
-      <label className="inline-flex cursor-pointer items-center rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-900">
+      <label className="inline-flex cursor-pointer items-center rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-brand-50 dark:border-zinc-700 dark:hover:bg-zinc-900">
         {busy ? "Uploading…" : "Add photos"}
         <input type="file" accept="image/*" multiple capture="environment" className="sr-only" disabled={busy}
           onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />

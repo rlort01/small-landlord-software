@@ -2,14 +2,14 @@ import { Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Card, Field, Input } from "@/components/ui";
 import { signIn, signUp } from "@/lib/actions/auth";
-import { PRODUCT_NAME, PRODUCT_TAGLINE } from "@/lib/config";
+import { SkipLogo, Tagline } from "@/components/brand";
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <main className="mx-auto grid w-full max-w-4xl flex-1 content-center gap-6 px-6 py-16 md:grid-cols-2">
       <div className="md:col-span-2">
-        <h1 className="text-3xl font-semibold tracking-tight">{PRODUCT_NAME}</h1>
-        <p className="mt-1 text-zinc-600 dark:text-zinc-400">{PRODUCT_TAGLINE}</p>
+        <h1><SkipLogo size={40} /></h1>
+        <p className="mt-3 font-display text-lg font-bold text-brand-900 dark:text-white"><Tagline /></p>
         <Suspense>
           <LinkError searchParams={searchParams} />
         </Suspense>
@@ -48,7 +48,7 @@ async function LinkError({ searchParams }: { searchParams: PageProps<"/login">["
   const { next } = await searchParams;
   if (typeof next === "string" && next.startsWith("/portal") && error !== "link") {
     return (
-      <p className="mt-3 rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+      <p className="mt-3 rounded-md bg-brand-50 px-3 py-2 text-sm text-brand-900">
         Tenant portal: create an account (or sign in) with the email address your landlord has on file.
       </p>
     );

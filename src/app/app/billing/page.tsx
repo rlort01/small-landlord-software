@@ -25,7 +25,7 @@ async function Billing({ searchParams }: { searchParams: PageProps<"/app/billing
   const stripeOn = !!process.env.STRIPE_SECRET_KEY;
   return (
     <>
-      {checkout === "success" && <p role="status" className="mb-4 rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800">Thanks! Your plan updates as soon as Stripe confirms the payment.</p>}
+      {checkout === "success" && <p role="status" className="mb-4 rounded-md bg-brand-50 px-3 py-2 text-sm text-brand-800">Thanks! Your plan updates as soon as Stripe confirms the payment.</p>}
       {w?.billing_mode === "sandbox" && (
         <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
           Test mode. {stripeOn ? "Checkout uses Stripe test cards (4242 4242 4242 4242); nothing is charged." : "Stripe isn't connected yet, so picking a plan switches it instantly with no charge."}
@@ -38,7 +38,7 @@ async function Billing({ searchParams }: { searchParams: PageProps<"/app/billing
         {w?.current_period_end && <span className="text-zinc-500">Renews {shortDate(w.current_period_end)}</span>}
         <span className="text-zinc-500">{count ?? 0} active units</span>
         {w?.stripe_customer_id && stripeOn && (
-          <form action={openBillingPortal}><button className="text-emerald-700 hover:underline">Manage payment method and invoices</button></form>
+          <form action={openBillingPortal}><button className="text-brand-700 hover:underline">Manage payment method and invoices</button></form>
         )}
       </div>
       <div className="grid gap-6 md:grid-cols-3">
@@ -47,7 +47,7 @@ async function Billing({ searchParams }: { searchParams: PageProps<"/app/billing
             <p className="text-3xl font-semibold">{money(p.prices.month)}<span className="text-base font-normal text-zinc-500">/mo</span></p>
             <p className="text-sm text-zinc-500">or {money(p.prices.year)}/yr (2 months free)</p>
             <p className="mt-3 text-sm">Up to {p.doors} doors. Every feature included.</p>
-            {w?.plan === p.plan && w.subscription_status === "active" ? <p className="mt-4 text-sm font-medium text-emerald-700">Your plan</p> : (
+            {w?.plan === p.plan && w.subscription_status === "active" ? <p className="mt-4 text-sm font-medium text-brand-700">Your plan</p> : (
               <div className="mt-4 space-y-2">
                 {(["month", "year"] as const).map((interval) => (
                   <ActionForm key={interval} action={choosePlan} submitLabel={`Choose ${interval === "month" ? "monthly" : "yearly"}`} className="space-y-2">

@@ -19,16 +19,16 @@ export function AccountingNav({ entities, entityId, current }: { entities: { id:
           <span className="text-zinc-500">Books for</span>
           {entities.map((e) => (
             <Link key={e.id} href={withEntity(current, e.id)}
-              className={`rounded-full border px-3 py-1 ${e.id === entityId ? "border-emerald-700 bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : "border-zinc-300 text-zinc-600 hover:border-zinc-400 dark:border-zinc-700"}`}>
+              className={`rounded-full border px-3 py-1 ${e.id === entityId ? "border-brand-700 bg-brand-50 text-brand-800 dark:bg-brand-950 dark:text-brand-200" : "border-zinc-300 text-zinc-600 hover:border-zinc-400 dark:border-zinc-700"}`}>
               {e.name}
             </Link>
           ))}
         </div>
       )}
-      <nav className="flex flex-wrap gap-1 border-b border-zinc-200 text-sm dark:border-zinc-800">
+      <nav className="flex flex-wrap gap-1 border-b border-line text-sm dark:border-zinc-800">
         {tabs.map((t) => (
           <Link key={t.href} href={withEntity(t.href, entityId)}
-            className={`-mb-px border-b-2 px-3 py-2 ${t.href === current ? "border-emerald-700 font-medium text-zinc-900 dark:text-white" : "border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-white"}`}>
+            className={`-mb-px border-b-2 px-3 py-2 ${t.href === current ? "border-brand-700 font-medium text-zinc-900 dark:text-white" : "border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-white"}`}>
             {t.label}
           </Link>
         ))}

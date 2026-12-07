@@ -1,26 +1,59 @@
 @import "tailwindcss";
 
+/* SkipPM brand kit (blue, Coral Pop), finalized 2026-12-07. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f7f4ea; /* Loam Tan */
+  --foreground: #0d2b45; /* Deep Harbor */
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-figtree);
+  --font-display: var(--font-jakarta);
+}
+
+@theme {
+  /* Brand blues: Mist #EAF1F6, Ice #A9DDF3, Lake #3E8EC4, Steel Blue #1F5F8B, Deep Harbor #0D2B45. */
+  --color-brand-50: #eaf1f6;
+  --color-brand-100: #d6e6f1;
+  --color-brand-200: #a9ddf3;
+  --color-brand-300: #82c4e8;
+  --color-brand-400: #5ea9d8;
+  --color-brand-500: #3e8ec4;
+  --color-brand-600: #2c76a8;
+  --color-brand-700: #1f5f8b;
+  --color-brand-800: #174a6e;
+  --color-brand-900: #0d2b45;
+  --color-brand-950: #081d30;
+  /* Coral Pop: energy and calls to action, never warnings. Navy text on coral fills. */
+  --color-coral-300: #ffa88f;
+  --color-coral-500: #ff7a59;
+  --color-coral-600: #f0613e;
+  --color-alert: #b42318;
+  --color-mist: #eaf1f6;
+  --color-tan: #f7f4ea;
+  --color-line: #e2dcc8;
+  --color-slate: #4a5866;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --background: #081d30;
+    --foreground: #eaf1f6;
   }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-figtree), system-ui, sans-serif;
 }
+
+h1, h2, h3 {
+  font-family: var(--font-jakarta), var(--font-figtree), system-ui, sans-serif;
+  letter-spacing: -0.01em;
+}
+
+/* Money lines up in tables. */
+table { font-variant-numeric: tabular-nums; }

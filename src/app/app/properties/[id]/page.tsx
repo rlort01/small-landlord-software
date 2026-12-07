@@ -65,10 +65,10 @@ async function Property({ params, searchParams }: PageProps<"/app/properties/[id
                 <Td className="tabular-nums">{u.lease_id ? money(u.balance_due_cents) : "—"}</Td>
                 <Td className="text-right">
                   {u.lease_id
-                    ? <Link className="text-emerald-700 hover:underline" href={`/app/leases/${u.lease_id}`}>Ledger</Link>
+                    ? <Link className="text-brand-700 hover:underline" href={`/app/leases/${u.lease_id}`}>Ledger</Link>
                     : (
                       <span className="inline-flex items-center gap-4">
-                        <Link className="text-emerald-700 hover:underline" href={`/app/leases/new?unit=${u.unit_id}`}>Add lease</Link>
+                        <Link className="text-brand-700 hover:underline" href={`/app/leases/new?unit=${u.unit_id}`}>Add lease</Link>
                         <RemoveButton action={removeUnit} id={u.unit_id} label={u.unit_label} />
                       </span>
                     )}

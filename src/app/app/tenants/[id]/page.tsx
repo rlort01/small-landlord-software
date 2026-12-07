@@ -168,7 +168,7 @@ async function Tenant({ params }: { params: PageProps<"/app/tenants/[id]">["para
             ))}
           </Table>
           <details className="mt-4">
-            <summary className="cursor-pointer text-sm font-medium text-emerald-700">Add a vehicle</summary>
+            <summary className="cursor-pointer text-sm font-medium text-brand-700">Add a vehicle</summary>
             <ActionForm action={addVehicle} submitLabel="Add vehicle" className="mt-3 grid grid-cols-2 gap-3">
               <input type="hidden" name="tenant_id" value={t.id} />
               <Field label="Make"><Input name="make" maxLength={40} /></Field>
@@ -193,7 +193,7 @@ async function Tenant({ params }: { params: PageProps<"/app/tenants/[id]">["para
             ))}
           </Table>
           <details className="mt-4">
-            <summary className="cursor-pointer text-sm font-medium text-emerald-700">Add a pet</summary>
+            <summary className="cursor-pointer text-sm font-medium text-brand-700">Add a pet</summary>
             <ActionForm action={addPet} submitLabel="Add pet" className="mt-3 grid grid-cols-2 gap-3">
               <input type="hidden" name="tenant_id" value={t.id} />
               <Field label="Kind"><Select name="kind">{["dog", "cat", "bird", "fish", "reptile", "other"].map((k) => <option key={k} value={k}>{k}</option>)}</Select></Field>
@@ -218,7 +218,7 @@ async function Tenant({ params }: { params: PageProps<"/app/tenants/[id]">["para
             ))}
           </Table>
           <details className="mt-4">
-            <summary className="cursor-pointer text-sm font-medium text-emerald-700">Run a screening (sandbox)</summary>
+            <summary className="cursor-pointer text-sm font-medium text-brand-700">Run a screening (sandbox)</summary>
             <ActionForm action={requestScreening} submitLabel="Run screening" className="mt-3 space-y-3">
               <input type="hidden" name="tenant_id" value={t.id} />
               <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="consent" className="mt-1" /> The applicant gave written permission for a screening report.</label>
@@ -239,7 +239,7 @@ async function Tenant({ params }: { params: PageProps<"/app/tenants/[id]">["para
             </ul>
           )}
           <details>
-            <summary className="cursor-pointer text-sm font-medium text-emerald-700">Log a call, email or visit</summary>
+            <summary className="cursor-pointer text-sm font-medium text-brand-700">Log a call, email or visit</summary>
             <ActionForm action={logCommunication} submitLabel="Log it" className="mt-3 space-y-3">
               <input type="hidden" name="tenant_id" value={t.id} />
               <div className="grid grid-cols-2 gap-3">

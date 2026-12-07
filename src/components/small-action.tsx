@@ -12,8 +12,8 @@ export function SmallActionButton({ action, id, label, extra }: {
     <form action={formAction} className="inline">
       <input type="hidden" name="id" value={id} />
       {Object.entries(extra ?? {}).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-      <button disabled={pending} className="text-sm font-medium text-emerald-700 hover:underline disabled:opacity-50">{pending ? "…" : label}</button>
-      {state?.error && <span role="alert" className="ml-2 text-sm text-red-700">{state.error}</span>}
+      <button disabled={pending} className="text-sm font-medium text-brand-700 hover:underline disabled:opacity-50">{pending ? "…" : label}</button>
+      {state?.error && <span role="alert" className="ml-2 text-sm text-alert">{state.error}</span>}
     </form>
   );
 }

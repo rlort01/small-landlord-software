@@ -55,8 +55,8 @@ async function Unit({ params }: { params: PageProps<"/app/units/[id]">["params"]
         action={
           <div className="flex items-center gap-4">
             {unit.archived_at && <Badge>Archived</Badge>}
-            <Link className="text-sm text-emerald-700 hover:underline" href={`/app/maintenance?unit=${unit.id}`}>Report an issue</Link>
-            <Link className="text-sm text-emerald-700 hover:underline" href={`/app/properties/${property.id}`}>View property</Link>
+            <Link className="text-sm text-brand-700 hover:underline" href={`/app/maintenance?unit=${unit.id}`}>Report an issue</Link>
+            <Link className="text-sm text-brand-700 hover:underline" href={`/app/properties/${property.id}`}>View property</Link>
             {!active && !unit.archived_at && <ButtonLink href={`/app/leases/new?unit=${unit.id}`}>Add lease</ButtonLink>}
           </div>
         }
@@ -76,7 +76,7 @@ async function Unit({ params }: { params: PageProps<"/app/units/[id]">["params"]
               <Td>{l.end_date ? shortDate(l.end_date) : "Month to month"}</Td>
               <Td className="tabular-nums">{money(l.rent_cents)}</Td>
               <Td><Badge tone={l.status === "active" ? "green" : "zinc"}>{l.status}</Badge></Td>
-              <Td className="text-right"><Link className="text-emerald-700 hover:underline" href={`/app/leases/${l.id}`}>Ledger</Link></Td>
+              <Td className="text-right"><Link className="text-brand-700 hover:underline" href={`/app/leases/${l.id}`}>Ledger</Link></Td>
             </tr>
           ))}
         </Table>

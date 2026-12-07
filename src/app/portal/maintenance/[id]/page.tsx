@@ -33,7 +33,7 @@ async function Request({ params, searchParams }: PageProps<"/portal/maintenance/
   return (
     <>
       <PageHeader title={r.title} description={`Opened ${shortDate(r.created_at)}`} />
-      {isNew && <p role="status" className="mb-4 rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800">Request sent to your landlord. Add photos below if you can.</p>}
+      {isNew && <p role="status" className="mb-4 rounded-md bg-brand-50 px-3 py-2 text-sm text-brand-800">Request sent to your landlord. Add photos below if you can.</p>}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Details">
           <dl className="grid grid-cols-2 gap-4">

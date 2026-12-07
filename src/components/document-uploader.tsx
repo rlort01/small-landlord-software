@@ -53,7 +53,7 @@ export function DocumentUploader(props: {
       {props.allowShare && (
         <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} /> Share with tenant</label>
       )}
-      <label className="inline-flex cursor-pointer items-center rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-900">
+      <label className="inline-flex cursor-pointer items-center rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-brand-50 dark:border-zinc-700 dark:hover:bg-zinc-900">
         {busy ? "Uploading…" : "Upload files"}
         <input type="file" multiple className="sr-only" disabled={busy}
           onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />

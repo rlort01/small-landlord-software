@@ -78,7 +78,7 @@ export async function UtilitiesCard({ supabase, propertyId, units }: { supabase:
         ))}
       </Table>
       <details className="mt-4">
-        <summary className="cursor-pointer text-sm font-medium text-emerald-700">Add a utility</summary>
+        <summary className="cursor-pointer text-sm font-medium text-brand-700">Add a utility</summary>
         <ActionForm action={addUtility} submitLabel="Add utility" className="mt-3 grid gap-3 sm:grid-cols-2">
           <input type="hidden" name="property_id" value={propertyId} />
           <Field label="Utility">
@@ -114,7 +114,7 @@ export async function AssetsCard({ supabase, propertyId, units }: { supabase: Su
         ))}
       </Table>
       <details className="mt-4">
-        <summary className="cursor-pointer text-sm font-medium text-emerald-700">Add an appliance or system</summary>
+        <summary className="cursor-pointer text-sm font-medium text-brand-700">Add an appliance or system</summary>
         <ActionForm action={addAsset} submitLabel="Add" className="mt-3 grid gap-3 sm:grid-cols-2">
           <input type="hidden" name="property_id" value={propertyId} />
           <Field label="Name"><Input name="name" required maxLength={120} placeholder="e.g. Water heater" /></Field>
@@ -144,7 +144,7 @@ export async function AccessCard({ supabase, propertyId, units }: { supabase: Su
             <Td className="font-medium">{a.label}{a.unit_id ? <span className="text-zinc-500"> · {label.get(a.unit_id)}</span> : null}</Td>
             <Td>
               {a.secret ? (
-                <details><summary className="cursor-pointer text-sm text-emerald-700">Show</summary><code className="text-sm">{a.secret}</code></details>
+                <details><summary className="cursor-pointer text-sm text-brand-700">Show</summary><code className="text-sm">{a.secret}</code></details>
               ) : "—"}
             </Td>
             <Td className="text-zinc-600">{a.notes ?? ""}</Td>
@@ -153,7 +153,7 @@ export async function AccessCard({ supabase, propertyId, units }: { supabase: Su
         ))}
       </Table>
       <details className="mt-4">
-        <summary className="cursor-pointer text-sm font-medium text-emerald-700">Add a key or code</summary>
+        <summary className="cursor-pointer text-sm font-medium text-brand-700">Add a key or code</summary>
         <ActionForm action={addAccess} submitLabel="Save" className="mt-3 grid gap-3 sm:grid-cols-2">
           <input type="hidden" name="property_id" value={propertyId} />
           <Field label="What it opens"><Input name="label" required maxLength={80} placeholder="e.g. Lockbox, garage, gate" /></Field>

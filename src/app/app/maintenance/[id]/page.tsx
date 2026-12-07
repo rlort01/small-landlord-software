@@ -64,7 +64,7 @@ async function Request({ params }: { params: PageProps<"/app/maintenance/[id]">[
       <PageHeader
         title={r.title}
         description={`${CATEGORIES[r.category as keyof typeof CATEGORIES]} · opened ${shortDate(r.created_at)}${reporter ? ` by ${reporter.first_name} ${reporter.last_name}` : ""}`}
-        action={<Link className="text-sm text-emerald-700 hover:underline" href="/app/maintenance">All requests</Link>}
+        action={<Link className="text-sm text-brand-700 hover:underline" href="/app/maintenance">All requests</Link>}
       />
       <div className="mb-6 grid gap-4 sm:grid-cols-4">
         <Stat label="Status" value={STATUSES[r.status as keyof typeof STATUSES]} hint={r.status === "scheduled" && r.scheduled_for ? shortDate(r.scheduled_for) : r.completed_on ? `Done ${shortDate(r.completed_on)}` : undefined} />
@@ -97,7 +97,7 @@ async function Request({ params }: { params: PageProps<"/app/maintenance/[id]">[
             {signed.length === 0 ? <p className="mb-3 text-sm text-zinc-500">No photos yet.</p> : (
               <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {signed.map((s) => s.signedUrl && (
-                  <a key={s.path} href={s.signedUrl} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-md border border-zinc-200 dark:border-zinc-800">
+                  <a key={s.path} href={s.signedUrl} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-md border border-line dark:border-zinc-800">
                     {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed URLs from private storage */}
                     <img src={s.signedUrl} alt="Maintenance photo" className="aspect-square w-full object-cover" />
                   </a>
