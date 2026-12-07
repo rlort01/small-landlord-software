@@ -3,21 +3,23 @@ import { Suspense, type ReactNode } from "react";
 import { requireWorkspace } from "@/lib/auth";
 import { signOut } from "@/lib/actions/auth";
 import { SkipLogo } from "@/components/brand";
+import { FEATURES } from "@/lib/features";
 import { SkipChat } from "@/components/skip-chat";
 
-const nav = [
+const allNav = [
   { href: "/app", label: "Dashboard" },
   { href: "/app/properties", label: "Properties" },
   { href: "/app/tenants", label: "Tenants" },
   { href: "/app/maintenance", label: "Maintenance" },
   { href: "/app/vendors", label: "Vendors" },
   { href: "/app/accounting", label: "Accounting" },
-  { href: "/app/screening", label: "Screening" },
-  { href: "/app/compliance", label: "State rules" },
+  { href: "/app/screening", label: "Screening", feature: "screening" },
+  { href: "/app/compliance", label: "State rules", feature: "stateRules" },
   { href: "/app/templates", label: "Templates" },
   { href: "/app/entities", label: "Owners & LLCs" },
   { href: "/app/billing", label: "Billing" },
 ] as const;
+const nav = allNav.filter((n) => !("feature" in n) || FEATURES[n.feature]);
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (

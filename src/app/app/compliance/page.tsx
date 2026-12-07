@@ -1,5 +1,7 @@
 import { io } from "next/cache";
 import Link from "next/link";
+import { notFound } from "next/navigation";
+import { FEATURES } from "@/lib/features";
 import { Suspense } from "react";
 import { Badge, Card, EmptyState, PageHeader, Table, Td } from "@/components/ui";
 import { requireWorkspace } from "@/lib/auth";
@@ -7,6 +9,7 @@ import { checkLease, daysUntil, depositReturnDeadline, RULE_LABELS, type StateRu
 import { money, shortDate, todayIso } from "@/lib/format";
 
 export default function CompliancePage() {
+  if (!FEATURES.stateRules) notFound();
   return (
     <>
       <PageHeader title="State rules" description="Common state rules for deposits and late fees where you own property, checked against your leases. General information, not legal advice." />

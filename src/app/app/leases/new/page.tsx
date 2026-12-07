@@ -1,4 +1,5 @@
 import { io } from "next/cache";
+import { FEATURES } from "@/lib/features";
 import { Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Card, Field, Input, PageHeader, Select } from "@/components/ui";
@@ -46,7 +47,7 @@ export default function NewLeasePage({ searchParams }: PageProps<"/app/leases/ne
           </label>
           <div className="rounded-md bg-brand-50 p-3 text-sm dark:bg-zinc-900">
             <p className="text-zinc-600 dark:text-zinc-400">
-              We check the deposit and late fee against the property&apos;s state rules (<a className="text-brand-700 hover:underline" href="/app/compliance" target="_blank">see the rules</a>).
+              We check the deposit and late fee against the property&apos;s state rules{FEATURES.stateRules && <> (<a className="text-brand-700 hover:underline" href="/app/compliance" target="_blank">see the rules</a>)</>}.
               This is general information, not legal advice.
             </p>
             <label className="mt-2 flex items-center gap-2">

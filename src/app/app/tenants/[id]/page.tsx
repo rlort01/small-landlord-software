@@ -6,6 +6,7 @@ import { RemoveButton } from "@/components/archive-controls";
 import { DocumentsCard } from "@/components/documents-card";
 import { Badge, ButtonLink, Card, Detail, EmptyState, Field, Input, PageHeader, Select, Stat, Table, Td, Textarea } from "@/components/ui";
 import { addPet, addVehicle, inviteToPortal, logCommunication, removePet, removeVehicle, requestScreening } from "@/lib/actions/records";
+import { FEATURES } from "@/lib/features";
 import { requireWorkspace } from "@/lib/auth";
 import { money, shortDate } from "@/lib/format";
 
@@ -206,7 +207,7 @@ async function Tenant({ params }: { params: PageProps<"/app/tenants/[id]">["para
           </details>
         </Card>
 
-        <Card title="Screening">
+        {FEATURES.screening && <Card title="Screening">
           <Table head={["Date", "Score", "Result"]} empty={!screenings.data?.length && <EmptyState>No screening reports.</EmptyState>}>
             {(screenings.data ?? []).map((s) => (
               <tr key={s.id}>
@@ -225,7 +226,7 @@ async function Tenant({ params }: { params: PageProps<"/app/tenants/[id]">["para
               <p className="text-xs text-zinc-500">Returns sample data until a screening partner is connected.</p>
             </ActionForm>
           </details>
-        </Card>
+        </Card>}
         <Card title="Communication log">
           {!comms.data?.length ? <p className="mb-3 text-sm text-zinc-500">Nothing logged yet.</p> : (
             <ul className="mb-4 space-y-3">

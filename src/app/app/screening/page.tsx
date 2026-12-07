@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
+import { FEATURES } from "@/lib/features";
 import { Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Badge, Card, EmptyState, Field, Input, PageHeader, Select, Table, Td } from "@/components/ui";
@@ -7,6 +9,7 @@ import { requireWorkspace } from "@/lib/auth";
 import { shortDate } from "@/lib/format";
 
 export default function ScreeningPage() {
+  if (!FEATURES.screening) notFound();
   return (
     <>
       <PageHeader title="Tenant screening" description="Credit, eviction and criminal background checks. Sandbox mode: results are sample data until a screening partner is connected." />

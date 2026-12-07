@@ -7,7 +7,7 @@ import { replyParts } from "@/lib/skip/links";
 import { SkipAvatar } from "@/components/brand";
 
 const STARTERS: Record<SkipMode, string[]> = {
-  owner: ["Who owes rent right now?", "Any leases ending soon?", "What's the deposit limit in California?"],
+  owner: ["Who owes rent right now?", "Any leases ending soon?", "Any open maintenance?"],
   tenant: ["What's my balance?", "How do I pay rent?", "How do I report a leak?"],
 };
 
@@ -83,7 +83,7 @@ export function SkipChat({ mode }: { mode: SkipMode }) {
         {turns.length === 0 && (
           <div className="space-y-2">
             <p className="text-zinc-600 dark:text-zinc-400">
-              Hi, I&apos;m Skip! Ask me about {mode === "owner" ? "your rentals, who owes, maintenance or state rules" : "your balance, paying rent or maintenance"}.
+              Hi, I&apos;m Skip! Ask me about {mode === "owner" ? "your rentals, who owes or maintenance" : "your balance, paying rent or maintenance"}.
             </p>
             {STARTERS[mode].map((s) => (
               <button key={s} onClick={() => ask(s)} className="block w-full rounded-full border border-brand-200 bg-white px-3 py-2 text-left font-semibold text-brand-900 hover:bg-brand-50 dark:border-brand-800 dark:bg-brand-900 dark:text-white">

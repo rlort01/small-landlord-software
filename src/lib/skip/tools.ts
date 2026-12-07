@@ -4,6 +4,7 @@ import type { createClient } from "@/lib/supabase/server";
 import { isExpiring, summarize, type RollRow } from "@/lib/dashboard";
 import { addDays } from "@/lib/dates";
 import { money } from "@/lib/format";
+import { FEATURES } from "@/lib/features";
 import type { SkipMode } from "./history";
 
 type Client = Awaited<ReturnType<typeof createClient>>;
@@ -194,7 +195,8 @@ const tenantTools: SkipTool[] = [
 ];
 
 export function toolsFor(mode: SkipMode): SkipTool[] {
-  return mode === "owner" ? ownerTools : tenantTools;
+  if (mode === "tenant") return tenantTools;
+  return FEATURES.stateRules ? ownerTools : ownerTools.filter((t) => t.definition.name !== "state_rules");
 }
 
 /** Runs one tool call. Unknown tools and failures come back as error text, never thrown. */
