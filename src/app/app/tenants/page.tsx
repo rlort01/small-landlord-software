@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Card, EmptyState, Field, Input, PageHeader, Table, Td } from "@/components/ui";
@@ -38,7 +39,7 @@ async function TenantList() {
     <Table head={["Name", "Email", "Phone"]} empty={!data?.length && <EmptyState>No tenants yet.</EmptyState>}>
       {(data ?? []).map((t) => (
         <tr key={t.id}>
-          <Td className="font-medium">{t.first_name} {t.last_name}</Td>
+          <Td className="font-medium"><Link className="hover:underline" href={`/app/tenants/${t.id}`}>{t.first_name} {t.last_name}</Link></Td>
           <Td>{t.email ?? "—"}</Td>
           <Td>{t.phone ?? "—"}</Td>
         </tr>
