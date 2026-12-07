@@ -26,14 +26,17 @@ export async function signUp(_prev: ActionState, form: FormData): Promise<Action
     const password = requiredText(form, "password");
     if (password.length < 10) throw new FormError("Use a password of at least 10 characters.");
     const origin = (await headers()).get("origin") ?? "";
+    // Tenants invited to the portal arrive with next=/portal.
+    const wanted = safeNext(text(form, "next"));
+    const next = wanted.startsWith("/portal") ? wanted : "/onboarding";
     const supabase = await createClient();
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { emailRedirectTo: `${origin}/auth/confirm?next=/onboarding` },
+      options: { emailRedirectTo: `${origin}/auth/confirm?next=${next}` },
     });
     if (error) throw new FormError(error.message);
-    if (data.session) redirect("/onboarding");
+    if (data.session) redirect(next);
     return { ok: "Check your email for a link to confirm your account." };
   });
 }

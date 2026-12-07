@@ -1,3 +1,12 @@
 {
-  "crons": [{ "path": "/api/cron/post-charges", "schedule": "0 11 * * *" }]
+  "crons": [
+    {
+      "path": "/api/cron/post-charges",
+      "schedule": "0 11 * * *"
+    },
+    {
+      "path": "/api/cron/notifications",
+      "schedule": "30 12 * * *"
+    }
+  ]
 }

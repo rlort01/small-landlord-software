@@ -1,0 +1,31 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { signOut } from "@/lib/actions/auth";
+import { PRODUCT_NAME } from "@/lib/config";
+
+const nav = [
+  { href: "/portal", label: "Home" },
+  { href: "/portal/pay", label: "Pay rent" },
+  { href: "/portal/maintenance", label: "Maintenance" },
+  { href: "/portal/documents", label: "Documents" },
+  { href: "/portal/notifications", label: "Notifications" },
+] as const;
+
+export default function PortalLayout({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex flex-1 flex-col bg-zinc-50 dark:bg-black">
+      <header className="border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
+        <div className="mx-auto flex w-full max-w-4xl flex-wrap items-center gap-x-6 gap-y-2 px-6 py-3">
+          <Link href="/portal" className="font-semibold">{PRODUCT_NAME} <span className="font-normal text-zinc-500">· Resident portal</span></Link>
+          <nav className="flex flex-wrap gap-4 text-sm text-zinc-600 dark:text-zinc-400">
+            {nav.map((n) => <Link key={n.href} href={n.href} className="hover:text-zinc-900 dark:hover:text-white">{n.label}</Link>)}
+          </nav>
+          <form action={signOut} className="ml-auto text-sm text-zinc-500">
+            <button className="hover:text-zinc-900 dark:hover:text-white">Sign out</button>
+          </form>
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-4xl flex-1 px-6 py-8">{children}</main>
+    </div>
+  );
+}

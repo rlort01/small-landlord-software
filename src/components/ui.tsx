@@ -103,3 +103,18 @@ export function Badge({ tone = "zinc", children }: { tone?: "zinc" | "green" | "
   };
   return <span className={`inline-block rounded px-2 py-0.5 text-xs font-medium ${tones[tone]}`}>{children}</span>;
 }
+
+export function Textarea(props: ComponentProps<"textarea">) {
+  return <textarea className={inputClass} rows={4} {...props} />;
+}
+
+/** Labelled value in a details list. Shows a dash when empty. */
+export function Detail({ label, children }: { label: string; children: ReactNode }) {
+  const empty = children === null || children === undefined || children === "" || children === false;
+  return (
+    <div>
+      <dt className="text-xs uppercase tracking-wide text-zinc-500">{label}</dt>
+      <dd className="mt-0.5 text-sm">{empty ? <span className="text-zinc-400">—</span> : children}</dd>
+    </div>
+  );
+}

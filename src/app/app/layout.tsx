@@ -11,7 +11,11 @@ const nav = [
   { href: "/app/maintenance", label: "Maintenance" },
   { href: "/app/vendors", label: "Vendors" },
   { href: "/app/accounting", label: "Accounting" },
+  { href: "/app/screening", label: "Screening" },
+  { href: "/app/compliance", label: "State rules" },
+  { href: "/app/templates", label: "Templates" },
   { href: "/app/entities", label: "Owners & LLCs" },
+  { href: "/app/billing", label: "Billing" },
 ] as const;
 
 export default function AppLayout({ children }: { children: ReactNode }) {
@@ -26,6 +30,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-3 text-sm text-zinc-500">
+            <Suspense><Bell /></Suspense>
             <Suspense><WorkspaceName /></Suspense>
             <form action={signOut}>
               <button className="hover:text-zinc-900 dark:hover:text-white">Sign out</button>
@@ -41,4 +46,15 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 async function WorkspaceName() {
   const { workspace } = await requireWorkspace();
   return <span>{workspace.name}</span>;
+}
+
+async function Bell() {
+  const { supabase, user } = await requireWorkspace();
+  const { count } = await supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", user.id).is("read_at", null);
+  return (
+    <Link href="/app/notifications" className="relative hover:text-zinc-900 dark:hover:text-white" aria-label={`Notifications${count ? `, ${count} unread` : ""}`}>
+      Notifications
+      {!!count && <span className="ml-1 rounded-full bg-emerald-700 px-1.5 py-0.5 text-xs font-medium text-white">{count}</span>}
+    </Link>
+  );
 }

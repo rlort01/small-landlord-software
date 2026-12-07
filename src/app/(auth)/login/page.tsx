@@ -25,6 +25,9 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
       </Card>
       <Card title="Create an account">
         <ActionForm action={signUp} submitLabel="Create account">
+          <Suspense>
+            <NextField searchParams={searchParams} />
+          </Suspense>
           <Field label="Email"><Input name="email" type="email" autoComplete="email" required /></Field>
           <Field label="Password" hint="At least 10 characters.">
             <Input name="password" type="password" autoComplete="new-password" minLength={10} required />
@@ -42,6 +45,14 @@ async function NextField({ searchParams }: { searchParams: PageProps<"/login">["
 
 async function LinkError({ searchParams }: { searchParams: PageProps<"/login">["searchParams"] }) {
   const { error } = await searchParams;
+  const { next } = await searchParams;
+  if (typeof next === "string" && next.startsWith("/portal") && error !== "link") {
+    return (
+      <p className="mt-3 rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+        Tenant portal: create an account (or sign in) with the email address your landlord has on file.
+      </p>
+    );
+  }
   return error === "link" ? (
     <p className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">That link has expired. Sign in or request a new one.</p>
   ) : null;
