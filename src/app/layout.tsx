@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { PRODUCT_NAME, PRODUCT_TAGLINE } from "@/lib/config";
+import { PRODUCT_DESCRIPTION, PRODUCT_NAME, PRODUCT_TAGLINE } from "@/lib/config";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: PRODUCT_NAME,
-  description: PRODUCT_TAGLINE,
+  title: `${PRODUCT_NAME}: ${PRODUCT_TAGLINE}`,
+  description: PRODUCT_DESCRIPTION,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
