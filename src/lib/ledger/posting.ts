@@ -298,17 +298,21 @@ export function expenseEntry(args: {
   expenseAccount: string;
   paidFromAccount: string;
   propertyId?: string;
+  unitId?: string;
   vendorId?: string;
   memo: string;
+  /** What the expense is for, e.g. a maintenance request id. */
+  sourceId?: string;
 }): JournalEntryDraft {
   positive(args.amountCents, "Expense");
   return validateEntry({
     entityId: args.entityId,
     entryDate: args.date,
     sourceType: "expense",
+    sourceId: args.sourceId,
     memo: args.memo,
     lines: [
-      { account: args.expenseAccount, debitCents: args.amountCents, propertyId: args.propertyId, vendorId: args.vendorId },
+      { account: args.expenseAccount, debitCents: args.amountCents, propertyId: args.propertyId, unitId: args.unitId, vendorId: args.vendorId },
       { account: args.paidFromAccount, creditCents: args.amountCents, propertyId: args.propertyId },
     ],
   });
