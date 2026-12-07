@@ -89,7 +89,7 @@ async function Lease({ params }: { params: PageProps<"/app/leases/[id]">["params
           </Card>
           <Card title="Rent charges">
             <p className="mb-3 text-sm text-zinc-600 dark:text-zinc-400">
-              Rent posts automatically each month. Use this to post anything due now.
+              Rent and late fees post automatically every morning. Use this to post anything due right now.
             </p>
             <ActionForm action={syncLeaseCharges} submitLabel="Post charges due">
               <input type="hidden" name="lease_id" value={lease.id} />
