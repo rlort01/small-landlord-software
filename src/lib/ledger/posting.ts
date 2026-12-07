@@ -284,3 +284,119 @@ export function ownerTransfer(args: {
         ],
   });
 }
+
+// ---------------------------------------------------------------------------
+// Owner accounting. Accounts are referenced by code (or system key) so
+// owner-created bank and expense accounts work the same as system ones.
+// ---------------------------------------------------------------------------
+
+/** An expense paid now from a bank or cash account. */
+export function expenseEntry(args: {
+  entityId: string;
+  date: IsoDate;
+  amountCents: Cents;
+  expenseAccount: string;
+  paidFromAccount: string;
+  propertyId?: string;
+  vendorId?: string;
+  memo: string;
+}): JournalEntryDraft {
+  positive(args.amountCents, "Expense");
+  return validateEntry({
+    entityId: args.entityId,
+    entryDate: args.date,
+    sourceType: "expense",
+    memo: args.memo,
+    lines: [
+      { account: args.expenseAccount, debitCents: args.amountCents, propertyId: args.propertyId, vendorId: args.vendorId },
+      { account: args.paidFromAccount, creditCents: args.amountCents, propertyId: args.propertyId },
+    ],
+  });
+}
+
+/** A bill: the expense is recognized now and owed in accounts payable until paid. */
+export function billEntry(args: {
+  billId: string;
+  entityId: string;
+  date: IsoDate;
+  amountCents: Cents;
+  expenseAccount: string;
+  propertyId?: string;
+  vendorId?: string;
+  memo: string;
+}): JournalEntryDraft {
+  positive(args.amountCents, "Bill");
+  return validateEntry({
+    entityId: args.entityId,
+    entryDate: args.date,
+    sourceType: "bill",
+    sourceId: args.billId,
+    idempotencyKey: `bill:${args.billId}`,
+    memo: args.memo,
+    lines: [
+      { account: args.expenseAccount, debitCents: args.amountCents, propertyId: args.propertyId, vendorId: args.vendorId },
+      { account: "accounts_payable", creditCents: args.amountCents, vendorId: args.vendorId },
+    ],
+  });
+}
+
+/** Paying an open bill from a bank account. */
+export function billPaymentEntry(args: {
+  billId: string;
+  entityId: string;
+  date: IsoDate;
+  amountCents: Cents;
+  paidFromAccount: string;
+  vendorId?: string;
+  memo: string;
+}): JournalEntryDraft {
+  positive(args.amountCents, "Payment");
+  return validateEntry({
+    entityId: args.entityId,
+    entryDate: args.date,
+    sourceType: "bill_payment",
+    sourceId: args.billId,
+    idempotencyKey: `bill-payment:${args.billId}`,
+    memo: args.memo,
+    lines: [
+      { account: "accounts_payable", debitCents: args.amountCents, vendorId: args.vendorId },
+      { account: args.paidFromAccount, creditCents: args.amountCents },
+    ],
+  });
+}
+
+/** Starting balance of a bank account, offset to opening balance equity. */
+export function openingBalanceEntry(args: {
+  entityId: string;
+  date: IsoDate;
+  amountCents: Cents;
+  bankAccount: string;
+}): JournalEntryDraft {
+  positive(args.amountCents, "Opening balance");
+  return validateEntry({
+    entityId: args.entityId,
+    entryDate: args.date,
+    sourceType: "opening_balance",
+    memo: "Opening balance",
+    lines: [
+      { account: args.bankAccount, debitCents: args.amountCents },
+      { account: "opening_balance_equity", creditCents: args.amountCents },
+    ],
+  });
+}
+
+/** Owner money in or out of a specific bank account. */
+export function ownerTransferEntry(args: {
+  entityId: string;
+  date: IsoDate;
+  amountCents: Cents;
+  direction: "contribution" | "distribution";
+  bankAccount: string;
+  memo?: string;
+}): JournalEntryDraft {
+  const draft = ownerTransfer(args);
+  return validateEntry({
+    ...draft,
+    lines: draft.lines.map((l) => (l.account === "cash_operating" ? { ...l, account: args.bankAccount } : l)),
+  });
+}
