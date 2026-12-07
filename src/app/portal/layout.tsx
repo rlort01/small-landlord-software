@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { signOut } from "@/lib/actions/auth";
 import { SkipLogo } from "@/components/brand";
 import { SkipChat } from "@/components/skip-chat";
+import { FeedbackLink } from "@/components/feedback-link";
 
 const nav = [
   { href: "/portal", label: "Home" },
@@ -21,9 +22,12 @@ export default function PortalLayout({ children }: { children: ReactNode }) {
           <nav className="flex flex-wrap gap-4 text-sm text-zinc-600 dark:text-zinc-400">
             {nav.map((n) => <Link key={n.href} href={n.href} className="hover:text-zinc-900 dark:hover:text-white">{n.label}</Link>)}
           </nav>
-          <form action={signOut} className="ml-auto text-sm text-zinc-500">
-            <button className="hover:text-zinc-900 dark:hover:text-white">Sign out</button>
-          </form>
+          <div className="ml-auto flex items-center gap-3 text-sm text-zinc-500">
+            <FeedbackLink />
+            <form action={signOut}>
+              <button className="hover:text-zinc-900 dark:hover:text-white">Sign out</button>
+            </form>
+          </div>
         </div>
       </header>
       <main className="mx-auto w-full max-w-4xl flex-1 px-6 py-8">{children}</main>

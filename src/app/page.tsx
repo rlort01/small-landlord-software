@@ -108,6 +108,11 @@ export default function Home() {
             {PRODUCT_NAME} is software for owners who manage their own properties. We don&apos;t manage property, hold rent or give legal advice.
             © 2026 Motion PMG.
           </p>
+          <nav className="flex gap-4 text-xs">
+            <Link href="/guide" className="hover:text-brand-900">Tester guide</Link>
+            <Link href="/terms" className="hover:text-brand-900">Terms</Link>
+            <Link href="/privacy" className="hover:text-brand-900">Privacy</Link>
+          </nav>
         </div>
       </footer>
     </div>

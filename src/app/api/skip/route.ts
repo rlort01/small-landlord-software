@@ -28,6 +28,18 @@ export async function POST(request: Request) {
     firstName = tenants[0].first_name;
   }
 
+  // Daily cap per person (SKIP_DAILY_LIMIT, default 40). If the counter isn't
+  // available yet (database update not applied), let the question through.
+  const limit = Math.max(0, Number(process.env.SKIP_DAILY_LIMIT ?? 40) || 0);
+  const { data: quota, error: quotaError } = await supabase.rpc("use_skip_question", { daily_limit: limit });
+  if (quotaError) console.warn("skip quota unavailable", quotaError.message);
+  else if (Array.isArray(quota) && quota[0] && !quota[0].allowed) {
+    return NextResponse.json(
+      { error: `You've reached today's limit of ${limit} questions for Skip during the beta. It resets at midnight Eastern.` },
+      { status: 429 },
+    );
+  }
+
   try {
     const reply = await askSkip({ mode, supabase, history, today: todayIso(), firstName });
     return NextResponse.json({ reply });

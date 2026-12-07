@@ -32,6 +32,13 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
           <Field label="Password" hint="At least 10 characters.">
             <Input name="password" type="password" autoComplete="new-password" minLength={10} required />
           </Field>
+          <label className="flex items-start gap-2 text-sm text-zinc-600 dark:text-zinc-400">
+            <input type="checkbox" name="accept_terms" required className="mt-1" />
+            <span>
+              I agree to the <a href="/terms" target="_blank" className="text-brand-700 underline">Beta Terms of Use</a> and{" "}
+              <a href="/privacy" target="_blank" className="text-brand-700 underline">Privacy Policy</a>, and I&apos;m at least 18.
+            </span>
+          </label>
         </ActionForm>
       </Card>
     </main>

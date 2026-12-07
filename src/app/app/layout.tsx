@@ -6,6 +6,7 @@ import { SkipLogo } from "@/components/brand";
 import { FEATURES } from "@/lib/features";
 import { SkipChat } from "@/components/skip-chat";
 import { BetaBanner } from "@/components/beta-banner";
+import { FeedbackLink } from "@/components/feedback-link";
 
 const allNav = [
   { href: "/app", label: "Dashboard" },
@@ -36,6 +37,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-3 text-sm text-zinc-500">
+            <FeedbackLink />
+            <Link href="/guide" className="hover:text-zinc-900 dark:hover:text-white">Guide</Link>
             <Suspense><Bell /></Suspense>
             <Suspense><WorkspaceName /></Suspense>
             <form action={signOut}>
