@@ -1,0 +1,20 @@
+/** IRS Schedule E (Form 1040), Part I line labels for lines our accounts map to. */
+export const SCHEDULE_E_LINE_LABELS: Record<number, string> = {
+  3: "Rents received",
+  4: "Royalties received",
+  5: "Advertising",
+  6: "Auto and travel",
+  7: "Cleaning and maintenance",
+  8: "Commissions",
+  9: "Insurance",
+  10: "Legal and other professional fees",
+  11: "Management fees",
+  12: "Mortgage interest paid to banks",
+  13: "Other interest",
+  14: "Repairs",
+  15: "Supplies",
+  16: "Taxes",
+  17: "Utilities",
+  18: "Depreciation expense or depletion",
+  19: "Other",
+};

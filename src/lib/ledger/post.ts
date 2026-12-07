@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type JournalEntryDraft, validateEntry } from "./posting";
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** Sends a validated entry to the database's post_journal_entry function. Returns the entry id. */
 export async function postEntry(supabase: SupabaseClient, draft: JournalEntryDraft): Promise<string> {
   const entry = validateEntry(draft);
@@ -9,7 +11,8 @@ export async function postEntry(supabase: SupabaseClient, draft: JournalEntryDra
     p_entry_date: entry.entryDate,
     p_source_type: entry.sourceType,
     p_lines: entry.lines.map((l) => ({
-      account: l.account,
+      // Owner-chosen accounts are passed by id; system accounts by key or code.
+      ...(UUID.test(l.account) ? { gl_account_id: l.account } : { account: l.account }),
       debit_cents: l.debitCents ?? 0,
       credit_cents: l.creditCents ?? 0,
       property_id: l.propertyId ?? null,

@@ -22,14 +22,18 @@ export function Card({ title, children, className = "" }: { title?: string; chil
   );
 }
 
-export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
-  return (
-    <div className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950">
+export function Stat({ label, value, hint, href }: { label: string; value: ReactNode; hint?: ReactNode; href?: string }) {
+  const body = (
+    <>
       <div className="text-sm text-zinc-500">{label}</div>
       <div className="mt-1 text-2xl font-semibold tabular-nums">{value}</div>
       {hint && <div className="mt-1 text-xs text-zinc-500">{hint}</div>}
-    </div>
+    </>
   );
+  const box = "block rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950";
+  return href
+    ? <Link href={href} className={`${box} transition hover:border-emerald-600 hover:shadow-sm`}>{body}</Link>
+    : <div className={box}>{body}</div>;
 }
 
 const buttonBase =
