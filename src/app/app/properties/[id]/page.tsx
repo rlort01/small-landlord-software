@@ -4,8 +4,8 @@ import { Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Badge, Card, EmptyState, Field, Input, PageHeader, Table, Td } from "@/components/ui";
 import { requireWorkspace } from "@/lib/auth";
-import { createUnit } from "@/lib/actions/portfolio";
-import { RemoveUnitButton, RestoreUnitButton } from "@/components/unit-actions";
+import { createUnit, removeUnit, restoreUnit } from "@/lib/actions/portfolio";
+import { RemoveButton, RestoreButton } from "@/components/archive-controls";
 import { money } from "@/lib/format";
 
 export default function PropertyPage({ params, searchParams }: PageProps<"/app/properties/[id]">) {
@@ -66,7 +66,7 @@ async function Property({ params, searchParams }: PageProps<"/app/properties/[id
                     : (
                       <span className="inline-flex items-center gap-4">
                         <Link className="text-emerald-700 hover:underline" href={`/app/leases/new?unit=${u.unit_id}`}>Add lease</Link>
-                        <RemoveUnitButton unitId={u.unit_id} label={u.unit_label} />
+                        <RemoveButton action={removeUnit} id={u.unit_id} label={u.unit_label} />
                       </span>
                     )}
                 </Td>
@@ -85,7 +85,7 @@ async function Property({ params, searchParams }: PageProps<"/app/properties/[id
                   <tr key={a.id}>
                     <Td className="text-zinc-500">{a.label}</Td>
                     <Td className="text-zinc-500">{new Date(a.archived_at as string).toLocaleDateString("en-US")}</Td>
-                    <Td className="text-right"><RestoreUnitButton unitId={a.id} /></Td>
+                    <Td className="text-right"><RestoreButton action={restoreUnit} id={a.id} /></Td>
                   </tr>
                 ))}
               </Table>
