@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { slugFromLeadAddress } from "@/lib/syndication";
 
 /**
  * Forwards mail sent to any @skippm.com address (e.g. hello@, or replies to app
@@ -29,6 +31,10 @@ export async function POST(request: Request) {
   }
   if (event.type !== "email.received") return NextResponse.json({ ignored: event.type });
 
+  // Renters writing to lead-<slug>@skippm.com (from Zillow or a shared ad) become listing leads.
+  const slug = event.data.to.map(slugFromLeadAddress).find(Boolean);
+  if (slug) return recordLead(resend, event.data.email_id, slug);
+
   // Never forward our own forwards back to ourselves.
   if (event.data.to.includes(to)) return NextResponse.json({ ignored: "loop" });
 
@@ -41,4 +47,25 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "forward failed" }, { status: 502 });
   }
   return NextResponse.json({ forwarded: true });
+}
+
+/** Turns an email to a listing's lead address into a lead the owner sees under Listings. */
+async function recordLead(resend: Resend, emailId: string, slug: string) {
+  const { data: mail, error } = await resend.emails.receiving.get(emailId);
+  if (error || !mail) return NextResponse.json({ error: "couldn't read email" }, { status: 502 });
+  // Zillow relays inquiries from its own address with the renter in Reply-To.
+  const sender = mail.reply_to?.[0] ?? mail.from;
+  const email = sender.match(/<([^>]+)>/)?.[1] ?? sender.trim();
+  const name = sender.includes("<") ? sender.slice(0, sender.indexOf("<")).replace(/"/g, "").trim() : "";
+  const fromZillow = /zillow|trulia|hotpads/i.test(`${mail.from} ${mail.subject}`);
+  const body = (mail.text ?? mail.html?.replace(/<[^>]+>/g, " ") ?? "").replace(/\s+\n/g, "\n").trim();
+  const { error: dbError } = await createAdminClient().rpc("record_email_lead", {
+    p_slug: slug, p_name: name, p_email: email, p_message: `${mail.subject}\n\n${body}`.slice(0, 2000),
+    p_source: fromZillow ? "zillow" : "email",
+  });
+  if (dbError) {
+    console.error("lead email failed", dbError.message);
+    return NextResponse.json({ error: "lead not saved" }, { status: 500 });
+  }
+  return NextResponse.json({ lead: true });
 }

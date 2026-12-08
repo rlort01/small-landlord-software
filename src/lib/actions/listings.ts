@@ -23,6 +23,7 @@ function listingFields(form: FormData) {
     amenities: splitList(text(form, "amenities", { max: 3000 }), { max: 40, maxLength: 60, commas: true }),
     prescreen_questions: splitList(text(form, "questions", { max: 3000 }), { max: 10, maxLength: 200 }),
     show_street_address: form.get("show_street_address") === "on",
+    syndicate: form.get("syndicate") === "on",
   };
 }
 
