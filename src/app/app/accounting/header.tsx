@@ -6,6 +6,7 @@ const tabs = [
   { href: "/app/accounting", label: "Overview" },
   { href: "/app/accounting/transactions", label: "Transactions" },
   { href: "/app/accounting/bills", label: "Bills" },
+  { href: "/app/accounting/bank", label: "Bank feeds" },
   { href: "/app/accounting/accounts", label: "Chart of accounts" },
   { href: "/app/accounting/reports", label: "Reports" },
 ];

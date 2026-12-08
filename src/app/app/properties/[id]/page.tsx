@@ -8,6 +8,7 @@ import { createUnit, removeUnit, restoreUnit } from "@/lib/actions/portfolio";
 import { RemoveButton, RestoreButton } from "@/components/archive-controls";
 import { money } from "@/lib/format";
 import { DocumentsCard } from "@/components/documents-card";
+import { InspectionsCard } from "@/components/inspections-card";
 import { AccessCard, AssetsCard, PropertyDetailsCard, UtilitiesCard, type PropertyRow } from "@/components/property-sections";
 
 export default function PropertyPage({ params, searchParams }: PageProps<"/app/properties/[id]">) {
@@ -113,6 +114,7 @@ async function Property({ params, searchParams }: PageProps<"/app/properties/[id
           <DocumentsCard supabase={supabase} workspaceId={workspace.id} scope={{ propertyId: property.id }} title="Photos" photos />
           <DocumentsCard supabase={supabase} workspaceId={workspace.id} scope={{ propertyId: property.id }} />
         </div>
+        <InspectionsCard supabase={supabase} propertyId={property.id} />
         <UtilitiesCard supabase={supabase} propertyId={property.id} units={unitOptions} />
         <AssetsCard supabase={supabase} propertyId={property.id} units={unitOptions} />
         <AccessCard supabase={supabase} propertyId={property.id} units={unitOptions} />
