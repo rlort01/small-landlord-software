@@ -3,14 +3,14 @@ import { Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
 import { AddressFields } from "@/components/address-fields";
 import { EntitySelect } from "@/components/entity-select";
-import { Card, EmptyState, Field, Input, PageHeader, Select, Table, Td } from "@/components/ui";
+import { ButtonLink, Card, EmptyState, Field, Input, PageHeader, Select, Table, Td } from "@/components/ui";
 import { requireWorkspace } from "@/lib/auth";
 import { createProperty } from "@/lib/actions/portfolio";
 
 export default function PropertiesPage() {
   return (
     <>
-      <PageHeader title="Properties" />
+      <PageHeader title="Properties" action={<ButtonLink href="/app/import" variant="secondary">Import from another tool</ButtonLink>} />
       <div className="grid gap-6 lg:grid-cols-3">
         <Card title="Your properties" className="lg:col-span-2">
           <Suspense fallback={<p className="text-sm text-zinc-500">Loading…</p>}><PropertyList /></Suspense>
@@ -52,7 +52,7 @@ async function PropertyList() {
     .order("name");
   if (error) throw new Error(error.message);
   return (
-    <Table head={["Property", "Location", "Owner", "Units"]} empty={!data?.length && <EmptyState>No properties yet. Add one to get started.</EmptyState>}>
+    <Table head={["Property", "Location", "Owner", "Units"]} empty={!data?.length && <EmptyState>No properties yet. Add one, or <Link className="text-brand-700 hover:underline" href="/app/import">import them from TurboTenant, RentRedi, Avail or a spreadsheet</Link>.</EmptyState>}>
       {(data ?? []).map((p) => (
         <tr key={p.id}>
           <Td><Link className="font-medium hover:underline" href={`/app/properties/${p.id}`}>{p.name}</Link></Td>

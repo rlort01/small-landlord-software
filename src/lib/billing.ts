@@ -4,6 +4,7 @@ import { PLAN_DOOR_LIMITS, PLAN_LABELS, type Plan } from "./plans";
 export type Interval = "month" | "year";
 
 export const PLAN_PRICES_CENTS: Record<Plan, Record<Interval, number>> = {
+  solo: { month: 900, year: 9000 },
   starter: { month: 2900, year: 29000 },
   growth: { month: 5900, year: 59000 },
   portfolio: { month: 9900, year: 99000 },

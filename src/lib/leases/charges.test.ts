@@ -26,6 +26,11 @@ describe("proratedRent", () => {
 });
 
 describe("rentChargesThrough", () => {
+  it("skips months before an imported lease's billing start", () => {
+    const c = rentChargesThrough(lease({ startDate: "2025-06-15", billingStartDate: "2026-02-01" }), "2026-03-15");
+    expect(c.map((x) => x.period)).toEqual(["2026-02", "2026-03"]);
+  });
+
   it("charges full months through the as-of date", () => {
     const c = rentChargesThrough(lease(), "2026-03-15");
     expect(c.map((x) => [x.period, x.dueDate, x.amountCents])).toEqual([

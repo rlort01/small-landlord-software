@@ -24,7 +24,7 @@ async function loadLeaseContext(
   const { data, error } = await supabase
     .from("leases")
     .select(`id, unit_id, start_date, end_date, rent_cents, rent_due_day, prorate_first_month,
-             late_fee_grace_days, late_fee_type, late_fee_amount,
+             late_fee_grace_days, late_fee_type, late_fee_amount, billing_start_date,
              units!inner(property_id, properties!inner(entity_id)),
              lease_tenants(tenant_id, is_primary)`)
     .eq("id", leaseId)
@@ -51,6 +51,7 @@ async function loadLeaseContext(
       lateFeeGraceDays: data.late_fee_grace_days,
       lateFeeType: data.late_fee_type,
       lateFeeAmount: Number(data.late_fee_amount),
+      billingStartDate: data.billing_start_date,
     },
   };
 }
