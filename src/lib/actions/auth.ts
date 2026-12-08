@@ -28,9 +28,9 @@ export async function signUp(_prev: ActionState, form: FormData): Promise<Action
     if (password.length < 10) throw new FormError("Use a password of at least 10 characters.");
     if (form.get("accept_terms") !== "on") throw new FormError("Please accept the Beta Terms of Use and Privacy Policy to continue.");
     const origin = (await headers()).get("origin") ?? "";
-    // Tenants invited to the portal arrive with next=/portal.
+    // Tenants invited to the portal arrive with next=/portal; team members with next=/invite/<token>.
     const wanted = safeNext(text(form, "next"));
-    const next = wanted.startsWith("/portal") ? wanted : "/onboarding";
+    const next = wanted.startsWith("/portal") || wanted.startsWith("/invite/") ? wanted : "/onboarding";
     const supabase = await createClient();
     const { data, error } = await supabase.auth.signUp({
       email,

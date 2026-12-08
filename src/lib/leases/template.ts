@@ -7,9 +7,9 @@ export const MERGE_FIELDS = [
 export type MergeField = (typeof MERGE_FIELDS)[number];
 
 /** Replaces {{field}} placeholders. Unknown fields are left visible so the owner notices them. */
-export function renderTemplate(body: string, values: Partial<Record<MergeField, string>>): string {
+export function renderTemplate(body: string, values: Partial<Record<MergeField, string>> & Record<string, string | undefined>): string {
   return body.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (match, key: string) =>
-    key in values && values[key as MergeField] !== undefined ? values[key as MergeField]! : match);
+    Object.hasOwn(values, key) && values[key] !== undefined ? values[key]! : match);
 }
 
 export const DEFAULT_LEASE_TEMPLATE = `RESIDENTIAL LEASE AGREEMENT

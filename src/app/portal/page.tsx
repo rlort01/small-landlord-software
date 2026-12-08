@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { Badge, ButtonLink, Card, EmptyState, PageHeader, Stat, Table, Td } from "@/components/ui";
 import { requireTenant } from "@/lib/auth";
@@ -62,7 +63,8 @@ async function Home({ searchParams }: { searchParams: PageProps<"/portal">["sear
                       <Td>{shortDate(p.created_at)}</Td>
                       <Td>{p.method === "ach" ? "Bank (ACH)" : "Card"}</Td>
                       <Td className="tabular-nums">{money(p.amount_cents)}{p.fee_cents ? ` + ${money(p.fee_cents)} fee` : ""}</Td>
-                      <Td><Badge tone={p.status === "succeeded" ? "green" : p.status === "pending" || p.status === "processing" ? "amber" : "red"}>{p.status}</Badge></Td>
+                      <Td><Badge tone={p.status === "succeeded" ? "green" : p.status === "pending" || p.status === "processing" ? "amber" : "red"}>{p.status}</Badge>
+                        {p.status === "succeeded" && <Link href={`/portal/receipts/${p.id}`} className="ml-2 text-xs text-brand-700 hover:underline">Receipt</Link>}</Td>
                     </tr>
                   ))}
                 </Table>
