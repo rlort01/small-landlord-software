@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
 import { RemoveButton } from "@/components/archive-controls";
 import { DocumentsCard } from "@/components/documents-card";
+import { InspectionsCard } from "@/components/inspections-card";
 import { updateUnitDetails } from "@/lib/actions/records";
 import { Badge, ButtonLink, Card, EmptyState, Field, Input, PageHeader, Stat, Table, Td, Textarea } from "@/components/ui";
 import { removeUnit } from "@/lib/actions/portfolio";
@@ -28,7 +29,7 @@ async function Unit({ params }: { params: PageProps<"/app/units/[id]">["params"]
   const { supabase, workspace } = await requireWorkspace();
   const { data: unit } = await supabase
     .from("units")
-    .select("id, label, bedrooms, bathrooms, square_feet, market_rent_cents, notes, archived_at, properties(id, name, entities(name))")
+    .select("id, property_id, label, bedrooms, bathrooms, square_feet, market_rent_cents, notes, archived_at, properties(id, name, entities(name))")
     .eq("id", id).maybeSingle();
   if (!unit) notFound();
   const property = unit.properties as unknown as { id: string; name: string; entities: { name: string } | null };
@@ -101,6 +102,7 @@ async function Unit({ params }: { params: PageProps<"/app/units/[id]">["params"]
         <div className="space-y-6">
           <DocumentsCard supabase={supabase} workspaceId={workspace.id} scope={{ unitId: unit.id }} title="Photos" photos />
           <DocumentsCard supabase={supabase} workspaceId={workspace.id} scope={{ unitId: unit.id }} />
+          <InspectionsCard supabase={supabase} propertyId={unit.property_id} unitId={unit.id} />
         </div>
       </div>
     </>

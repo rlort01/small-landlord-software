@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
 import { RemoveButton } from "@/components/archive-controls";
-import { Card, EmptyState, Field, Input, PageHeader, Table, Td, Textarea } from "@/components/ui";
+import { Card, EmptyState, Field, Input, PageHeader, Select, Table, Td, Textarea } from "@/components/ui";
+import { US_STATES } from "@/lib/address/states";
 import { archiveTemplate, saveTemplate } from "@/lib/actions/esign";
 import { requireWorkspace } from "@/lib/auth";
 import { DEFAULT_LEASE_TEMPLATE, MERGE_FIELDS } from "@/lib/leases/template";
@@ -40,7 +41,12 @@ async function Templates({ searchParams }: { searchParams: PageProps<"/app/templ
           {editing && <input type="hidden" name="id" value={editing.id} />}
           <div className="grid grid-cols-3 gap-3">
             <div className="col-span-2"><Field label="Name"><Input name="name" required maxLength={120} defaultValue={editing?.name ?? "Residential lease"} /></Field></div>
-            <Field label="State (optional)"><Input name="state" maxLength={2} defaultValue={editing?.state ?? ""} /></Field>
+            <Field label="State (optional)">
+              <Select name="state" defaultValue={editing?.state ?? ""}>
+                <option value="">Any state</option>
+                {US_STATES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+              </Select>
+            </Field>
           </div>
           <Field label="Text"><Textarea name="body" required rows={24} defaultValue={editing?.body ?? DEFAULT_LEASE_TEMPLATE} /></Field>
         </ActionForm>

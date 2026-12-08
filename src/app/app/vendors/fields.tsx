@@ -1,3 +1,4 @@
+import { AddressFields } from "@/components/address-fields";
 import { Field, Input, Select } from "@/components/ui";
 import { TAX_CLASSIFICATIONS } from "@/lib/vendors";
 
@@ -27,13 +28,8 @@ export function VendorFields({ v = {}, full = true }: { v?: VendorValues; full?:
       </label>
       {full && (
         <>
-          <Field label="Address"><Input name="address_line1" maxLength={200} defaultValue={v.address_line1 ?? ""} /></Field>
-          <Input name="address_line2" maxLength={200} defaultValue={v.address_line2 ?? ""} aria-label="Address line 2" placeholder="Suite, unit (optional)" />
-          <div className="grid grid-cols-3 gap-3">
-            <Field label="City"><Input name="city" maxLength={100} defaultValue={v.city ?? ""} /></Field>
-            <Field label="State"><Input name="state" maxLength={2} defaultValue={v.state ?? ""} /></Field>
-            <Field label="ZIP"><Input name="postal_code" maxLength={10} defaultValue={v.postal_code ?? ""} /></Field>
-          </div>
+          <AddressFields required={false}
+            defaults={{ line1: v.address_line1 ?? "", line2: v.address_line2 ?? "", city: v.city ?? "", state: v.state ?? "", postalCode: v.postal_code ?? "" }} />
           <fieldset className="space-y-3 rounded-md border border-line p-3 dark:border-zinc-800">
             <legend className="px-1 text-sm font-medium">W-9 and 1099</legend>
             <Field label="Legal name (from W-9)"><Input name="legal_name" maxLength={200} defaultValue={v.legal_name ?? ""} /></Field>

@@ -57,7 +57,7 @@ export function SkipChat({ mode }: { mode: SkipMode }) {
     return (
       <button
         onClick={() => setOpen(true)}
-        className="fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-brand-900 py-2 pl-2 pr-4 font-display text-sm font-bold text-white shadow-lg ring-2 ring-coral-500/0 transition hover:ring-coral-500"
+        className="print:hidden fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-brand-900 py-2 pl-2 pr-4 font-display text-sm font-bold text-white shadow-lg ring-2 ring-coral-500/0 transition hover:ring-coral-500"
       >
         <SkipAvatar size={32} tile />
         Ask Skip
@@ -68,7 +68,7 @@ export function SkipChat({ mode }: { mode: SkipMode }) {
   return (
     <section
       aria-label="Skip assistant"
-      className="fixed bottom-5 right-5 z-40 flex h-[32rem] max-h-[80vh] w-[22rem] max-w-[calc(100vw-2.5rem)] flex-col overflow-hidden rounded-2xl border border-line bg-tan shadow-2xl dark:border-brand-800 dark:bg-brand-950"
+      className="print:hidden fixed bottom-5 right-5 z-40 flex h-[32rem] max-h-[80vh] w-[22rem] max-w-[calc(100vw-2.5rem)] flex-col overflow-hidden rounded-2xl border border-line bg-tan shadow-2xl dark:border-brand-800 dark:bg-brand-950"
     >
       <header className="flex items-center gap-3 bg-brand-900 px-4 py-3 text-white">
         <SkipAvatar size={36} mood={busy ? "thinking" : "happy"} tile />

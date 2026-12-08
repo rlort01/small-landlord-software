@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { AddressFields } from "@/components/address-fields";
 import { ActionForm } from "@/components/action-form";
 import { Card, Field, Input, PageHeader, Select, Textarea } from "@/components/ui";
 import { updatePropertyDetails } from "@/lib/actions/records";
@@ -35,12 +36,9 @@ async function Edit({ params }: { params: PageProps<"/app/properties/[id]/edit">
                   .map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </Select>
             </Field>
-            <Field label="Address"><Input name="address_line1" required maxLength={200} defaultValue={s("address_line1")} /></Field>
-            <Field label="Address line 2"><Input name="address_line2" maxLength={200} defaultValue={s("address_line2")} /></Field>
-            <Field label="City"><Input name="city" required maxLength={100} defaultValue={s("city")} /></Field>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="State" hint="Sets which state rules apply."><Input name="state" required maxLength={2} defaultValue={s("state")} /></Field>
-              <Field label="ZIP"><Input name="postal_code" required maxLength={10} defaultValue={s("postal_code")} /></Field>
+            <div className="sm:col-span-2">
+              <AddressFields stateHint="State sets which state rules apply."
+                defaults={{ line1: s("address_line1"), line2: s("address_line2"), city: s("city"), state: s("state"), postalCode: s("postal_code") }} />
             </div>
             <Field label="Year built" hint="Before 1978 needs a lead-paint disclosure."><Input name="year_built" type="number" min={1700} max={2100} defaultValue={s("year_built")} /></Field>
             <Field label="Square feet"><Input name="square_feet" type="number" min={1} defaultValue={s("square_feet")} /></Field>
