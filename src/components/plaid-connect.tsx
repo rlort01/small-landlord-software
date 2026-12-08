@@ -8,12 +8,15 @@ type PlaidHandler = { open: () => void };
 type PlaidGlobal = {
   create: (o: {
     token: string;
-    onSuccess: (publicToken: string, metadata: { institution?: { name?: string } | null }) => void;
+    onSuccess: (publicToken: string, metadata: {
+      institution?: { name?: string } | null;
+      accounts?: { id: string; name?: string; mask?: string | null }[];
+    }) => void;
     onExit: () => void;
   }) => PlaidHandler;
 };
 
-function loadPlaid(): Promise<PlaidGlobal> {
+export function loadPlaid(): Promise<PlaidGlobal> {
   const w = window as unknown as { Plaid?: PlaidGlobal };
   if (w.Plaid) return Promise.resolve(w.Plaid);
   return new Promise((resolve, reject) => {

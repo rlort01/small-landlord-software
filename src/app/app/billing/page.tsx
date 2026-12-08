@@ -41,7 +41,7 @@ async function Billing({ searchParams }: { searchParams: PageProps<"/app/billing
           <form action={openBillingPortal}><button className="text-brand-700 hover:underline">Manage payment method and invoices</button></form>
         )}
       </div>
-      <div className="grid gap-6 md:grid-cols-3">
+      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
         {PLANS.map((p) => (
           <Card key={p.plan} title={p.label}>
             <p className="text-3xl font-semibold">{money(p.prices.month)}<span className="text-base font-normal text-zinc-500">/mo</span></p>

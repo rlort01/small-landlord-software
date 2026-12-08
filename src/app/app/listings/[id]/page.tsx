@@ -32,7 +32,7 @@ async function Listing({ params }: { params: PageProps<"/app/listings/[id]">["pa
   const { supabase, workspace } = await requireWorkspace();
   const { data: l } = await supabase.from("listings")
     .select(`id, slug, status, title, description, rent_cents, deposit_cents, available_on, lease_terms, pets_policy, amenities,
-             show_street_address, prescreen_questions, published_at, application_link_id,
+             show_street_address, syndicate, prescreen_questions, published_at, application_link_id,
              units(label, bedrooms, bathrooms), properties(name, city, state)`)
     .eq("id", id).maybeSingle();
   if (!l) notFound();
@@ -40,7 +40,7 @@ async function Listing({ params }: { params: PageProps<"/app/listings/[id]">["pa
     supabase.from("listing_photos").select("id, storage_path").eq("listing_id", id).order("sort_order").order("created_at"),
     supabase.from("showing_slots").select("id, starts_at, duration_minutes, capacity, canceled_at, listing_leads(id, name, showing_status)")
       .eq("listing_id", id).gte("starts_at", daysFromNow(-7)).order("starts_at"),
-    supabase.from("listing_leads").select("id, name, email, phone, message, answers, desired_move_in, status, showing_status, owner_notes, created_at, showing_slots(starts_at)")
+    supabase.from("listing_leads").select("id, name, email, phone, message, answers, desired_move_in, status, showing_status, owner_notes, created_at, source, showing_slots(starts_at)")
       .eq("listing_id", id).order("created_at", { ascending: false }),
   ]);
   const u = l.units as unknown as { label: string; bedrooms: number | null; bathrooms: number | null };
@@ -79,6 +79,10 @@ async function Listing({ params }: { params: PageProps<"/app/listings/[id]">["pa
                 <Textarea name="questions" rows={4} defaultValue={(l.prescreen_questions as string[]).join("\n")} />
               </Field>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="show_street_address" defaultChecked={l.show_street_address} /> Show the street address on the listing</label>
+              <label className="flex items-start gap-2 text-sm">
+                <input type="checkbox" name="syndicate" defaultChecked={l.syndicate} className="mt-1" />
+                <span>Advertise on Zillow, Trulia and HotPads while published{!process.env.ZILLOW_FEED_KEY && <span className="block text-xs text-zinc-500">Coming soon: we&apos;re finishing approval with Zillow. Checked listings go out as soon as it&apos;s live. Renters&apos; replies arrive here as leads.</span>}</span>
+              </label>
             </ActionForm>
           </Card>
 
@@ -109,7 +113,7 @@ async function Listing({ params }: { params: PageProps<"/app/listings/[id]">["pa
                   return (
                     <li key={lead.id} className="space-y-2 py-4">
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <p className="font-medium">{lead.name} <span className="text-sm font-normal text-zinc-500">· <a className="hover:underline" href={`mailto:${lead.email}`}>{lead.email}</a>{lead.phone ? ` · ${lead.phone}` : ""}</span></p>
+                        <p className="font-medium">{lead.name}{lead.source === "zillow" && <span className="ml-1 rounded bg-sky-50 px-1.5 py-0.5 text-xs font-medium text-sky-800">Zillow</span>} <span className="text-sm font-normal text-zinc-500">· <a className="hover:underline" href={`mailto:${lead.email}`}>{lead.email}</a>{lead.phone ? ` · ${lead.phone}` : ""}</span></p>
                         <span className="text-xs text-zinc-500">{shortDate(lead.created_at)}</span>
                       </div>
                       {slot && <p className="text-sm">Showing: {showingTime(slot.starts_at, tz)} · <Badge tone={lead.showing_status === "booked" ? "green" : "zinc"}>{SHOWING_STATUS_LABEL[lead.showing_status]}</Badge></p>}

@@ -14,6 +14,11 @@ export interface LeaseTerms {
   lateFeeType: "none" | "flat" | "percent";
   /** Cents when flat; basis points (500 = 5%) when percent. */
   lateFeeAmount: number;
+  /**
+   * For leases imported from another tool: the first month SkipPM bills.
+   * Earlier months were handled elsewhere and are never charged here.
+   */
+  billingStartDate?: IsoDate | null;
 }
 
 export interface RentCharge {
@@ -75,7 +80,8 @@ export function rentChargesThrough(lease: LeaseTerms, asOf: IsoDate): RentCharge
     const amount = prorate ? proratedRent(lease.rentCents, occupiedFrom, occupiedTo) : lease.rentCents;
     const period = monthStart.slice(0, 7);
 
-    if (amount > 0) {
+    const billed = !lease.billingStartDate || period >= lease.billingStartDate.slice(0, 7);
+    if (amount > 0 && billed) {
       charges.push({
         period,
         dueDate,

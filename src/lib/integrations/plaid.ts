@@ -39,6 +39,27 @@ export async function createLinkToken(userId: string) {
   return r.link_token;
 }
 
+/** Link token for a tenant's rent bank account: Auth only, one checking or savings account. */
+export async function createPaymentLinkToken(userId: string) {
+  const r = await call<{ link_token: string }>("/link/token/create", {
+    client_name: "SkipPM",
+    language: "en",
+    country_codes: ["US"],
+    user: { client_user_id: userId },
+    products: ["auth"],
+    account_filters: { depository: { account_subtypes: ["checking", "savings"] } },
+  });
+  return r.link_token;
+}
+
+/** Hands one bank account to Moov without us ever seeing the account number. */
+export async function createMoovProcessorToken(accessToken: string, accountId: string) {
+  const r = await call<{ processor_token: string }>("/processor/token/create", {
+    access_token: accessToken, account_id: accountId, processor: "moov",
+  });
+  return r.processor_token;
+}
+
 export async function exchangePublicToken(publicToken: string) {
   return call<{ access_token: string; item_id: string }>("/item/public_token/exchange", { public_token: publicToken });
 }

@@ -10,7 +10,8 @@ export const LATE_FEE_LOOKBACK_DAYS = 45;
 /** Deposit and rent entries that should exist for a lease as of a date. Idempotent keys make re-posting safe. */
 export function planCharges(ctx: LeaseContext, terms: LeaseTerms, depositCents: number, asOf: IsoDate): JournalEntryDraft[] {
   const drafts: JournalEntryDraft[] = [];
-  if (depositCents > 0 && terms.startDate <= asOf) drafts.push(chargeDeposit(ctx, terms.startDate, depositCents));
+  // An imported lease's deposit was collected before; the import books it as an opening balance.
+  if (depositCents > 0 && terms.startDate <= asOf && !terms.billingStartDate) drafts.push(chargeDeposit(ctx, terms.startDate, depositCents));
   for (const c of rentChargesThrough(terms, asOf)) {
     drafts.push(
       chargeTenant({
@@ -73,12 +74,13 @@ interface LeaseRow {
   late_fee_grace_days: number;
   late_fee_type: LeaseTerms["lateFeeType"];
   late_fee_amount: number;
+  billing_start_date: string | null;
   units: { property_id: string; properties: { entity_id: string } };
   lease_tenants: { tenant_id: string; is_primary: boolean }[];
 }
 
 const LEASE_SELECT = `id, unit_id, start_date, end_date, rent_cents, rent_due_day, deposit_cents, prorate_first_month,
-  late_fee_grace_days, late_fee_type, late_fee_amount,
+  late_fee_grace_days, late_fee_type, late_fee_amount, billing_start_date,
   units!inner(property_id, properties!inner(entity_id)), lease_tenants(tenant_id, is_primary)`;
 
 function toLease(row: LeaseRow): { ctx: LeaseContext; terms: LeaseTerms; depositCents: number } {
@@ -101,6 +103,7 @@ function toLease(row: LeaseRow): { ctx: LeaseContext; terms: LeaseTerms; deposit
       lateFeeGraceDays: row.late_fee_grace_days,
       lateFeeType: row.late_fee_type,
       lateFeeAmount: Number(row.late_fee_amount),
+      billingStartDate: row.billing_start_date,
     },
     depositCents: Number(row.deposit_cents),
   };

@@ -4,6 +4,7 @@ import { Card, Field, Input, PageHeader, Select } from "@/components/ui";
 import { startPayment } from "@/lib/actions/portal";
 import { requireTenant } from "@/lib/auth";
 import { providerStatus } from "@/lib/payments";
+import { TenantBankConnect } from "@/components/tenant-bank-connect";
 
 export default function PayPage({ searchParams }: PageProps<"/portal/pay">) {
   return (
@@ -18,14 +19,19 @@ export default function PayPage({ searchParams }: PageProps<"/portal/pay">) {
 
 async function PayForm({ searchParams }: { searchParams: PageProps<"/portal/pay">["searchParams"] }) {
   const { lease } = await searchParams;
-  const { leases } = await requireTenant();
+  const { leases, tenants, supabase } = await requireTenant();
   const active = leases.filter((l) => l.status === "active");
   const selected = active.find((l) => l.lease_id === lease) ?? active[0];
   if (!selected) return <Card><p className="text-sm text-zinc-500">You have no active lease to pay.</p></Card>;
-  const stripeOn = providerStatus().stripe;
+  const { stripe: stripeOn, moov: moovOn } = providerStatus();
+  const bankLabel = moovOn
+    ? ((await supabase.from("tenants").select("moov_bank_label").in("id", tenants.map((t) => t.id)))
+        .data?.find((t) => t.moov_bank_label)?.moov_bank_label as string | undefined) ?? null
+    : null;
   return (
     <Card className="max-w-lg">
-      {selected.payments_mode === "sandbox" && (
+      {moovOn && <TenantBankConnect current={bankLabel} />}
+      {selected.payments_mode === "sandbox" && !moovOn && (
         <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
           Test mode: bank payments are simulated and post to your ledger right away. {stripeOn ? "Card payments open Stripe's test checkout (use card 4242 4242 4242 4242)." : "Card payments are simulated too."}
         </p>

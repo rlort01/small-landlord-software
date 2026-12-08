@@ -1,3 +1,4 @@
+import type { Plan } from "./plans";
 import "server-only";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -15,7 +16,7 @@ export async function requireUser() {
 export interface Workspace {
   id: string;
   name: string;
-  plan: "starter" | "growth" | "portfolio";
+  plan: Plan;
 }
 
 /** The user's workspace, or a redirect to onboarding if they have none yet. */

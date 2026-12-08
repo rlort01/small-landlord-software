@@ -8,6 +8,8 @@ import { requireTenant, requireUser } from "@/lib/auth";
 import { type ActionState, FormError, dollars, handle, requiredText, text, uuid } from "@/lib/forms";
 import { CATEGORIES, PRIORITIES } from "@/lib/maintenance";
 import { providerFor, providerStatus, totalCharged } from "@/lib/payments";
+import { bankMethod, createRentTransfer } from "@/lib/integrations/moov";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { appUrl } from "@/lib/integrations/email";
 import { stripe } from "@/lib/integrations/stripe";
 
@@ -75,6 +77,7 @@ export async function startPayment(_prev: ActionState, form: FormData): Promise<
 
     let providerRef: string | null = null;
     let checkoutUrl: string | null = null;
+    if (provider === "moov") await moovReady(tenantId, lease.lease_id); // fail before recording anything
     if (provider === "stripe") {
       const session = await stripe<{ id: string; url: string }>("checkout/sessions", {
         mode: "payment",
@@ -109,6 +112,11 @@ export async function startPayment(_prev: ActionState, form: FormData): Promise<
     if (error) throw error;
 
     if (checkoutUrl) redirect(checkoutUrl);
+    if (provider === "moov") {
+      await sendMoovTransfer(id, tenantId, lease.lease_id, amount, `Rent ${lease.property_name} ${lease.unit_label}`);
+      revalidatePath("/portal");
+      redirect("/portal?paid=processing");
+    }
     const { error: settleError } = await supabase.rpc("settle_payment", { p_payment_id: id });
     if (settleError) throw settleError;
     await sendPaymentReceipt(supabase, id);
@@ -155,4 +163,37 @@ export async function markNotificationsRead(): Promise<void> {
   revalidatePath("/portal/notifications");
   revalidatePath("/app/notifications");
   revalidatePath("/app", "layout");
+}
+
+/** The tenant's bank (debit) and the owner's bank (credit) for a Moov rent transfer. */
+async function moovReady(tenantId: string, leaseId: string) {
+  const db = createAdminClient();
+  const [{ data: tenant }, { data: lease }] = await Promise.all([
+    db.from("tenants").select("moov_account_id").eq("id", tenantId).single(),
+    db.from("leases").select("units!inner(properties!inner(entities!inner(moov_account_id)))").eq("id", leaseId).single(),
+  ]);
+  const ownerAccount = (lease?.units as unknown as { properties: { entities: { moov_account_id: string | null } } } | undefined)
+    ?.properties.entities.moov_account_id;
+  if (!ownerAccount) throw new FormError("Your landlord hasn't finished setting up bank payments yet. Pay by card, or ask them to finish setup.");
+  if (!tenant?.moov_account_id) throw new FormError("Connect your bank account first (the button above), then pay.");
+  const [source, destination] = await Promise.all([
+    bankMethod(tenant.moov_account_id, "ach-debit-collect"),
+    bankMethod(ownerAccount, "ach-credit-standard"),
+  ]);
+  if (!source) throw new FormError("Your bank account isn't verified yet. Reconnect it and try again.");
+  if (!destination) throw new FormError("Your landlord's payout bank isn't ready yet. Pay by card, or try again later.");
+  return { source: source.paymentMethodID, destination: destination.paymentMethodID };
+}
+
+async function sendMoovTransfer(paymentId: string, tenantId: string, leaseId: string, amountCents: number, description: string) {
+  const db = createAdminClient();
+  try {
+    const { source, destination } = await moovReady(tenantId, leaseId);
+    const transfer = await createRentTransfer({ paymentId, amountCents, sourcePaymentMethodId: source, destinationPaymentMethodId: destination, description });
+    const { error } = await db.from("payments").update({ provider_ref: transfer.transferID, status: "processing" }).eq("id", paymentId);
+    if (error) throw error;
+  } catch (e) {
+    await db.rpc("fail_payment", { p_payment_id: paymentId, p_reason: e instanceof Error ? e.message.slice(0, 200) : "Transfer failed", p_status: "failed" });
+    throw e instanceof FormError ? e : new FormError("The bank payment couldn't be started. Nothing was charged. Please try again.");
+  }
 }

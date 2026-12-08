@@ -404,3 +404,53 @@ export function ownerTransferEntry(args: {
     lines: draft.lines.map((l) => (l.account === "cash_operating" ? { ...l, account: args.bankAccount } : l)),
   });
 }
+
+/**
+ * A deposit collected before the lease was imported: the owner already holds
+ * it, so it's a liability against opening balance equity, not a tenant charge.
+ */
+export function importedDepositEntry(lease: LeaseContext, date: IsoDate, amountCents: Cents): JournalEntryDraft {
+  positive(amountCents, "Deposit");
+  const dims = leaseDims(lease);
+  return validateEntry({
+    entityId: lease.entityId,
+    entryDate: date,
+    sourceType: "opening_balance",
+    memo: "Security deposit held (imported)",
+    sourceId: lease.leaseId,
+    idempotencyKey: `deposit:${lease.leaseId}`,
+    lines: [
+      { account: "opening_balance_equity", debitCents: amountCents, ...dims },
+      { account: "security_deposits_held", creditCents: amountCents, ...dims },
+    ],
+  });
+}
+
+/**
+ * What the tenant owed (positive) or had prepaid (negative) when the lease was
+ * imported, offset to opening balance equity. Prepaid rent is held as a
+ * liability until rent charges apply it, the same as payments made in advance.
+ */
+export function importedBalanceEntry(lease: LeaseContext, date: IsoDate, balanceCents: Cents): JournalEntryDraft {
+  assertCents(balanceCents, "Balance");
+  if (balanceCents === 0) throw new Error("Balance must not be zero");
+  const amount = Math.abs(balanceCents);
+  const dims = leaseDims(lease);
+  const owed = balanceCents > 0;
+  return validateEntry({
+    entityId: lease.entityId,
+    entryDate: date,
+    sourceType: "opening_balance",
+    memo: owed ? "Balance owed (imported)" : "Prepaid rent (imported)",
+    sourceId: lease.leaseId,
+    idempotencyKey: `import-balance:${lease.leaseId}`,
+    lines: [
+      owed
+        ? { account: "accounts_receivable", debitCents: amount, ...dims }
+        : { account: "prepaid_rent", creditCents: amount, ...dims },
+      owed
+        ? { account: "opening_balance_equity", creditCents: amount, ...dims }
+        : { account: "opening_balance_equity", debitCents: amount, ...dims },
+    ],
+  });
+}
