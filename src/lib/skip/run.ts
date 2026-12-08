@@ -96,3 +96,16 @@ async function skipRoute(): Promise<SkipRoute> {
   if (!token) throw new SkipUnavailable("Skip needs ANTHROPIC_API_KEY, AI_GATEWAY_API_KEY or a Vercel OIDC token");
   return { kind: "gateway", client: new Anthropic({ apiKey: null, authToken: token, baseURL: GATEWAY_URL }) };
 }
+
+/** A single plain-text completion (no tools, no history), e.g. drafting listing copy. */
+export async function draftText(system: string, prompt: string, maxTokens = 1200): Promise<string> {
+  const route = await skipRoute();
+  const response = await route.client.beta.messages.create({
+    model: route.kind === "anthropic" ? SKIP_MODEL : SKIP_GATEWAY_MODEL,
+    max_tokens: maxTokens,
+    system,
+    messages: [{ role: "user", content: prompt }],
+  });
+  if (response.stop_reason === "refusal") throw new SkipUnavailable("Skip couldn't write that one.");
+  return response.content.filter((b) => b.type === "text").map((b) => b.text).join("").trim();
+}

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { type Message, MessageThread } from "@/components/message-thread";
+import { sendOwnerMessage } from "@/lib/actions/messages";
 import { ActionForm } from "@/components/action-form";
 import { RemoveButton } from "@/components/archive-controls";
 import { DocumentsCard } from "@/components/documents-card";
@@ -99,6 +101,11 @@ async function Tenant({ params }: { params: PageProps<"/app/tenants/[id]">["para
           )}
         </Card>
       </div>
+
+      <Card title="Messages" className="mt-6 scroll-mt-6">
+        <div id="messages" />
+        <Suspense fallback={<p className="text-sm text-zinc-500">Loading…</p>}><Messages tenantId={t.id} name={t.first_name} hasPortal={!!t.user_id} /></Suspense>
+      </Card>
 
       <Card title="Leases" className="mt-6">
         <Table head={["Unit", "Start", "End", "Rent", "Balance", "Status"]} empty={!leases.length && <EmptyState>No leases yet.</EmptyState>}>
@@ -250,6 +257,18 @@ async function Tenant({ params }: { params: PageProps<"/app/tenants/[id]">["para
       <div className="mt-6">
         <DocumentsCard supabase={supabase} workspaceId={workspace.id} scope={{ tenantId: t.id }} allowShare />
       </div>
+    </>
+  );
+}
+
+async function Messages({ tenantId, name, hasPortal }: { tenantId: string; name: string; hasPortal: boolean }) {
+  const { supabase } = await requireWorkspace();
+  const { data } = await supabase.from("messages").select("id, sender, body, created_at, read_at").eq("tenant_id", tenantId).order("created_at").limit(200);
+  if (data?.some((m) => m.sender === "tenant" && !m.read_at)) await supabase.rpc("mark_messages_read", { p_tenant_id: tenantId });
+  return (
+    <>
+      {!hasPortal && <p className="mb-3 text-sm text-amber-800">{name} hasn&apos;t joined the resident portal yet. They&apos;ll see your messages once they do; invite them above.</p>}
+      <MessageThread messages={(data ?? []) as Message[]} me="owner" tenantId={tenantId} otherName={name} action={sendOwnerMessage} />
     </>
   );
 }

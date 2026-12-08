@@ -9,6 +9,7 @@ const nav = [
   { href: "/portal", label: "Home" },
   { href: "/portal/pay", label: "Pay rent" },
   { href: "/portal/maintenance", label: "Maintenance" },
+  { href: "/portal/messages", label: "Messages" },
   { href: "/portal/documents", label: "Documents" },
   { href: "/portal/notifications", label: "Notifications" },
 ] as const;

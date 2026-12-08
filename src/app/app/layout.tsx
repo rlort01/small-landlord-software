@@ -11,15 +11,20 @@ import { FeedbackLink } from "@/components/feedback-link";
 const allNav = [
   { href: "/app", label: "Dashboard" },
   { href: "/app/properties", label: "Properties" },
+  { href: "/app/listings", label: "Listings" },
   { href: "/app/applications", label: "Applications" },
   { href: "/app/tenants", label: "Tenants" },
+  { href: "/app/messages", label: "Messages" },
   { href: "/app/maintenance", label: "Maintenance" },
   { href: "/app/vendors", label: "Vendors" },
   { href: "/app/accounting", label: "Accounting" },
+  { href: "/app/loans", label: "Loans" },
   { href: "/app/screening", label: "Screening", feature: "screening" },
   { href: "/app/compliance", label: "State rules", feature: "stateRules" },
+  { href: "/app/forms", label: "Forms" },
   { href: "/app/templates", label: "Templates" },
   { href: "/app/entities", label: "Owners & LLCs" },
+  { href: "/app/team", label: "Team" },
   { href: "/app/billing", label: "Billing" },
 ] as const;
 const nav = allNav.filter((n) => !("feature" in n) || FEATURES[n.feature]);

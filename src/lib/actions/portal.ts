@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { sendPaymentReceipt } from "@/lib/receipts";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireTenant, requireUser } from "@/lib/auth";
@@ -110,6 +111,7 @@ export async function startPayment(_prev: ActionState, form: FormData): Promise<
     if (checkoutUrl) redirect(checkoutUrl);
     const { error: settleError } = await supabase.rpc("settle_payment", { p_payment_id: id });
     if (settleError) throw settleError;
+    await sendPaymentReceipt(supabase, id);
     revalidatePath("/portal");
     redirect("/portal?paid=1");
   });

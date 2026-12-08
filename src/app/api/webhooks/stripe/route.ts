@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyStripeSignature } from "@/lib/integrations/stripe";
 import { settleScreening } from "@/lib/screening-orders";
+import { sendPaymentReceipt } from "@/lib/receipts";
 
 type Obj = Record<string, unknown> & { id: string; metadata?: Record<string, string> };
 
@@ -29,8 +30,10 @@ export async function POST(request: NextRequest) {
           if (err) return NextResponse.json({ error: err }, { status: 500 });
         }
       } else if (obj.metadata?.payment_id && obj.payment_status === "paid") {
+        const { data: before } = await db.from("payments").select("status").eq("id", obj.metadata.payment_id).maybeSingle();
         const { error } = await db.rpc("settle_payment", { p_payment_id: obj.metadata.payment_id, p_provider_ref: String(obj.payment_intent ?? obj.id) });
         if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+        if (before?.status !== "succeeded") await sendPaymentReceipt(db, obj.metadata.payment_id);
       } else if (obj.mode === "subscription" && obj.metadata?.workspace_id) {
         const { error } = await db.from("workspaces").update({
           plan: obj.metadata.plan, billing_interval: obj.metadata.interval === "year" ? "year" : "month",

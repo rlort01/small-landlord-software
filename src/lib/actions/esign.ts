@@ -5,16 +5,9 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireWorkspace } from "@/lib/auth";
 import { type ActionState, FormError, handle, requiredText, text, uuid } from "@/lib/forms";
-import { money, shortDate } from "@/lib/format";
 import { DEFAULT_LEASE_TEMPLATE, renderTemplate } from "@/lib/leases/template";
+import { leaseMergeValues } from "@/lib/leases/merge";
 import { appUrl, sendEmail } from "@/lib/integrations/email";
-
-type LeaseForDoc = {
-  id: string; start_date: string; end_date: string | null; rent_cents: number; rent_due_day: number; deposit_cents: number;
-  late_fee_type: string; late_fee_amount: number; late_fee_grace_days: number;
-  units: { label: string; properties: { name: string; address_line1: string; address_line2: string | null; city: string; state: string; postal_code: string; entities: { name: string } } };
-  lease_tenants: { tenants: { first_name: string; last_name: string; email: string | null } }[];
-};
 
 /** Creates a draft document for a lease from a saved template (or the built-in one). */
 export async function createLeaseDocument(_prev: ActionState, form: FormData): Promise<ActionState> {
@@ -22,13 +15,8 @@ export async function createLeaseDocument(_prev: ActionState, form: FormData): P
     const { supabase, workspace } = await requireWorkspace();
     const leaseId = uuid(form, "lease_id", { required: true })!;
     const templateId = uuid(form, "template_id");
-    const { data } = await supabase.from("leases")
-      .select(`id, start_date, end_date, rent_cents, rent_due_day, deposit_cents, late_fee_type, late_fee_amount, late_fee_grace_days,
-               units(label, properties(name, address_line1, address_line2, city, state, postal_code, entities(name))),
-               lease_tenants(tenants(first_name, last_name, email))`)
-      .eq("id", leaseId).maybeSingle();
-    if (!data) throw new FormError("Lease not found");
-    const l = data as unknown as LeaseForDoc;
+    const values = await leaseMergeValues(supabase, leaseId);
+    if (!values) throw new FormError("Lease not found");
     let body = DEFAULT_LEASE_TEMPLATE;
     let title = "Residential lease agreement";
     if (templateId) {
@@ -37,24 +25,7 @@ export async function createLeaseDocument(_prev: ActionState, form: FormData): P
       body = t.body;
       title = t.name;
     }
-    const p = l.units.properties;
-    const fee = l.late_fee_type === "none" ? "$0" : l.late_fee_type === "flat" ? money(l.late_fee_amount) : `${l.late_fee_amount / 100}% of the monthly rent`;
-    const rendered = renderTemplate(body, {
-      date: shortDate(new Date().toISOString()),
-      owner_name: p.entities.name,
-      tenant_names: l.lease_tenants.map((lt) => `${lt.tenants.first_name} ${lt.tenants.last_name}`).join(", "),
-      property_name: p.name,
-      property_address: [p.address_line1, p.address_line2, `${p.city}, ${p.state} ${p.postal_code}`].filter(Boolean).join(", "),
-      unit_label: l.units.label,
-      start_date: shortDate(l.start_date),
-      end_date: l.end_date ? shortDate(l.end_date) : "(month to month)",
-      rent: money(l.rent_cents),
-      rent_due_day: String(l.rent_due_day),
-      deposit: money(l.deposit_cents),
-      late_fee: fee,
-      grace_days: String(l.late_fee_grace_days),
-      state: p.state,
-    });
+    const rendered = renderTemplate(body, values);
     const { data: doc, error } = await supabase.from("lease_documents").insert({
       workspace_id: workspace.id, lease_id: leaseId, template_id: templateId, title: text(form, "title", { max: 200 }) ?? title, body: rendered,
     }).select("id").single();
