@@ -29,6 +29,7 @@ async function Home({ searchParams }: { searchParams: PageProps<"/portal">["sear
     <>
       <PageHeader title={`Hi ${tenants[0].first_name}`} description="Your balance, payments and lease at a glance." />
       {paid === "1" && <p role="status" className="mb-4 rounded-md bg-brand-50 px-3 py-2 text-sm text-brand-800">Payment received. Thank you!</p>}
+      {paid === "processing" && <p role="status" className="mb-4 rounded-md bg-brand-50 px-3 py-2 text-sm text-brand-800">Bank payment started. It usually clears in 1 to 3 business days, and we&apos;ll email your receipt when it does.</p>}
       {paid === "pending" && <p role="status" className="mb-4 rounded-md bg-brand-50 px-3 py-2 text-sm text-brand-800">Payment submitted. It will show here once it clears.</p>}
       {!leases.length && <Card><EmptyState>Your landlord hasn&apos;t activated a lease for you yet.</EmptyState></Card>}
       {leases.map((l) => {

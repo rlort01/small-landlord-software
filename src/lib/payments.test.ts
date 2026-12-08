@@ -15,6 +15,10 @@ describe("payments", () => {
     const stripe = providerStatus({ STRIPE_SECRET_KEY: "sk_test_x" });
     expect(providerFor("card", stripe)).toBe("stripe");
     expect(providerFor("ach", stripe)).toBe("sandbox");
+    const moovKeys = { MOOV_PUBLIC_KEY: "p", MOOV_SECRET_KEY: "s", MOOV_PLATFORM_ACCOUNT_ID: "a", PLAID_CLIENT_ID: "c", PLAID_SECRET: "x" };
+    expect(providerFor("ach", providerStatus(moovKeys))).toBe("sandbox"); // no service key: webhooks couldn't settle
+    expect(providerFor("ach", providerStatus({ ...moovKeys, SUPABASE_SECRET_KEY: "k" }))).toBe("moov");
+    expect(providerFor("card", providerStatus({ ...moovKeys, SUPABASE_SECRET_KEY: "k" }))).toBe("sandbox");
   });
 });
 

@@ -10,22 +10,22 @@ export type PaymentMethod = "ach" | "card";
 export interface ProviderStatus {
   /** Real Stripe test-mode checkout for cards. */
   stripe: boolean;
-  /** Real Moov sandbox transfers for ACH. */
+  /** Real Moov transfers for ACH (bank linked through Plaid; webhooks need the service key). */
   moov: boolean;
 }
 
 export function providerStatus(env: Record<string, string | undefined> = process.env): ProviderStatus {
   return {
     stripe: !!env.STRIPE_SECRET_KEY,
-    moov: !!(env.MOOV_PUBLIC_KEY && env.MOOV_SECRET_KEY && env.MOOV_PLATFORM_ACCOUNT_ID),
+    moov: !!(env.MOOV_PUBLIC_KEY && env.MOOV_SECRET_KEY && env.MOOV_PLATFORM_ACCOUNT_ID
+      && env.PLAID_CLIENT_ID && env.PLAID_SECRET && env.SUPABASE_SECRET_KEY),
   };
 }
 
 /** Which provider handles a method; "sandbox" settles instantly for testing. */
 export function providerFor(method: PaymentMethod, status: ProviderStatus): "sandbox" | "stripe" | "moov" {
   if (method === "card" && status.stripe) return "stripe";
-  // ACH stays in sandbox until Moov bank linking (Moov Drops) is wired up
-  // with real sandbox credentials; see providerStatus().moov.
+  if (method === "ach" && status.moov) return "moov";
   return "sandbox";
 }
 

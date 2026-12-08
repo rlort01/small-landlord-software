@@ -42,5 +42,25 @@ insert into public.leases (workspace_id, unit_id, status, start_date, rent_cents
 select pg_temp.expect_error($$insert into public.leases (workspace_id, unit_id, status, start_date, rent_cents, billing_start_date)
   values ('00000000-0000-0000-0000-00000000501a', '00000000-0000-0000-0000-00000000504b', 'active', '2025-06-15', 120000, '2027-01-15')$$, 'check constraint');
 
+-- Moov ids: only the service role sets them.
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000505a', 'moov-owner@example.com');
+insert into public.workspace_members (workspace_id, user_id, role)
+  values ('00000000-0000-0000-0000-00000000501a', '00000000-0000-0000-0000-00000000505a', 'owner');
+update public.entities set moov_account_id = 'acct_ok' where id = '00000000-0000-0000-0000-00000000502a';
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000505a', true);
+select pg_temp.expect_error($$update public.entities set moov_account_id = 'acct_evil' where id = '00000000-0000-0000-0000-00000000502a'$$, 'payout setup only');
+update public.entities set name = 'Solo Holdings LLC' where id = '00000000-0000-0000-0000-00000000502a';
+insert into public.tenants (id, workspace_id, first_name, last_name, moov_account_id)
+  values ('00000000-0000-0000-0000-00000000506a', '00000000-0000-0000-0000-00000000501a', 'Pat', 'Doe', 'acct_evil');
+select pg_temp.expect_error($$update public.tenants set moov_bank_label = 'x' where id = '00000000-0000-0000-0000-00000000506a'$$, 'payment setup only');
+reset role;
+do $$ begin
+  if (select moov_account_id from public.tenants where id = '00000000-0000-0000-0000-00000000506a') is not null
+     or (select moov_account_id from public.entities where id = '00000000-0000-0000-0000-00000000502a') <> 'acct_ok' then
+    raise exception 'FAILED moov guards';
+  end if;
+end $$;
+
 \echo import/solo tests passed
 rollback;

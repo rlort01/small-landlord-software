@@ -1,6 +1,8 @@
+import { checkPayoutSetup, startPayoutSetup } from "@/lib/actions/moov";
+import { providerStatus } from "@/lib/payments";
 import { Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
-import { Card, EmptyState, Field, Input, PageHeader, Select, Table, Td } from "@/components/ui";
+import { Badge, Card, EmptyState, Field, Input, PageHeader, Select, Table, Td } from "@/components/ui";
 import { requireWorkspace } from "@/lib/auth";
 import { createEntity, removeEntity, restoreEntity } from "@/lib/actions/portfolio";
 import { RemoveButton, RestoreButton } from "@/components/archive-controls";
@@ -36,24 +38,47 @@ async function EntityList() {
   const { supabase } = await requireWorkspace();
   const { data, error } = await supabase
     .from("entities")
-    .select("id, name, entity_type, archived_at, properties(count)")
+    .select("id, name, entity_type, archived_at, moov_account_id, moov_invite_code, properties(count)")
     .is("properties.archived_at", null)
     .order("name");
   if (error) throw new Error(error.message);
+  const moovOn = providerStatus().moov;
   const active = (data ?? []).filter((e) => !e.archived_at);
   const archived = (data ?? []).filter((e) => e.archived_at);
   return (
     <>
-      <Table head={["Name", "Type", "Properties", ""]} empty={!active.length && <EmptyState>No entities yet.</EmptyState>}>
+      <Table head={moovOn ? ["Name", "Type", "Properties", "Rent payouts", ""] : ["Name", "Type", "Properties", ""]} empty={!active.length && <EmptyState>No entities yet.</EmptyState>}>
         {active.map((e) => (
           <tr key={e.id}>
             <Td>{e.name}</Td>
             <Td>{TYPE_LABELS[e.entity_type] ?? e.entity_type}</Td>
             <Td>{(e.properties as unknown as { count: number }[])[0]?.count ?? 0}</Td>
+            {moovOn && (
+              <Td>
+                {e.moov_account_id ? <Badge tone="green">Bank payouts on</Badge> : (
+                  <div className="flex flex-wrap gap-2">
+                    <ActionForm action={startPayoutSetup} submitLabel={e.moov_invite_code ? "Continue setup" : "Set up payouts"} className="space-y-1">
+                      <input type="hidden" name="entity_id" value={e.id} />
+                    </ActionForm>
+                    {e.moov_invite_code && (
+                      <ActionForm action={checkPayoutSetup} submitLabel="I finished, check" className="space-y-1">
+                        <input type="hidden" name="entity_id" value={e.id} />
+                      </ActionForm>
+                    )}
+                  </div>
+                )}
+              </Td>
+            )}
             <Td className="text-right"><RemoveButton action={removeEntity} id={e.id} label={e.name} /></Td>
           </tr>
         ))}
       </Table>
+      {moovOn && (
+        <p className="mt-3 text-xs text-zinc-500">
+          Rent payouts: our payment partner Moov verifies each owner and the bank account rent is paid into. Tenants&apos; bank
+          payments go straight from their bank to yours; we never hold the money.
+        </p>
+      )}
       <p className="mt-3 text-xs text-zinc-500">
         Removing an entity deletes it, with its properties and units, if it has no leases or transactions. Otherwise it is
         archived along with its properties: hidden and not counted toward your plan, with its books kept for taxes.
