@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
+import { AddressFields } from "@/components/address-fields";
 import { EntitySelect } from "@/components/entity-select";
 import { Card, EmptyState, Field, Input, PageHeader, Select, Table, Td } from "@/components/ui";
 import { requireWorkspace } from "@/lib/auth";
@@ -19,13 +20,7 @@ export default function PropertiesPage() {
             <Field label="Owned by">
               <Suspense fallback={<Select disabled><option>Loading…</option></Select>}><EntitySelect /></Suspense>
             </Field>
-            <Field label="Street address"><Input name="address_line1" required maxLength={150} /></Field>
-            <Field label="Apt, suite (optional)"><Input name="address_line2" maxLength={150} /></Field>
-            <div className="grid grid-cols-6 gap-3">
-              <div className="col-span-3"><Field label="City"><Input name="city" required maxLength={100} /></Field></div>
-              <div className="col-span-1"><Field label="State"><Input name="state" required maxLength={2} placeholder="TX" /></Field></div>
-              <div className="col-span-2"><Field label="ZIP"><Input name="postal_code" required maxLength={10} /></Field></div>
-            </div>
+            <AddressFields compact />
             <Field label="Nickname (optional)"><Input name="name" maxLength={100} placeholder="Defaults to the address" /></Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Type">
