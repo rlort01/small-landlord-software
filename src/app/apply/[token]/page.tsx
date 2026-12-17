@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { ActionForm } from "@/components/action-form";
+import { Captcha } from "@/components/captcha";
 import { SkipLogo } from "@/components/brand";
 import { Card, Field, Input, Select, Textarea } from "@/components/ui";
 import { submitApplication } from "@/lib/actions/applications";
@@ -187,6 +188,7 @@ async function Application({ params }: { params: PageProps<"/apply/[token]">["pa
             <Field label="Signature" hint="Type your full name."><Input name="signature" required maxLength={160} autoComplete="name" /></Field>
             <p className="text-xs text-zinc-500">{FAIR_HOUSING_NOTE} {PRODUCT_NAME} provides this form as software for the owner; the owner reviews applications and makes all decisions.</p>
           </Section>
+          <Captcha />
         </ActionForm>
       </Card>
     </>

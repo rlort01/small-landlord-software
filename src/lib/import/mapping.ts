@@ -5,6 +5,7 @@
  * guess in the import screen before anything is saved.
  */
 import { US_STATES, STATE_CODES } from "../address/states";
+import { EXCLUDED_STATES, notServedMessage } from "../launch-states";
 
 export const IMPORT_FIELDS = [
   { key: "property_name", label: "Property name", aliases: ["property name", "property", "property nickname", "nickname", "building", "rental name", "rental"] },
@@ -185,6 +186,7 @@ export function normalizeRows(rows: string[][], mapping: ColumnMapping, firstLin
     if (!line1) errors.push("Missing street address");
     if (!city) errors.push("Missing city");
     if (!state) errors.push(stateRaw ? `Unknown state "${stateRaw}"` : "Missing state");
+    else if (EXCLUDED_STATES.has(state)) errors.push(notServedMessage(state));
     const zip = postal.match(/^\d{5}/)?.[0] ?? (/^\d{4}$/.test(postal) ? `0${postal}` : "");
     if (!zip) errors.push(postal ? `ZIP "${postal}" isn't 5 digits` : "Missing ZIP");
 

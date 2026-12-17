@@ -5,6 +5,7 @@ import { Card, Field, Input, Select } from "@/components/ui";
 import { completeOnboarding } from "@/lib/actions/portfolio";
 import { requireUser } from "@/lib/auth";
 import { PRODUCT_NAME } from "@/lib/config";
+import { US_STATES } from "@/lib/address/states";
 
 export default function OnboardingPage() {
   return (
@@ -27,10 +28,16 @@ async function Onboarding() {
     <main className="mx-auto w-full max-w-lg flex-1 px-6 py-16">
       <h1 className="text-2xl font-semibold tracking-tight">Welcome to {PRODUCT_NAME}</h1>
       <p className="mt-1 mb-6 text-sm text-zinc-600 dark:text-zinc-400">
-        Two quick questions and you can start adding properties.
+        Three quick questions and you can start adding properties.
       </p>
       <Card>
         <ActionForm action={completeOnboarding} submitLabel="Continue">
+          <Field label="Which state are your rentals in?" hint="If they're in more than one, pick any one of them.">
+            <Select name="rental_state" required defaultValue="">
+              <option value="" disabled>Choose a state</option>
+              {US_STATES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+            </Select>
+          </Field>
           <Field label="What should we call your portfolio?" hint="Shown only to you, e.g. “Lee Family Rentals”.">
             <Input name="workspace_name" required maxLength={100} />
           </Field>

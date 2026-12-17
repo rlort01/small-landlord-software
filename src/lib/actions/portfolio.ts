@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireUser, requireWorkspace } from "@/lib/auth";
+import { isServedState, notServedMessage } from "@/lib/launch-states";
 import { type ActionState, FormError, dollars, handle, integer, isoDate, requiredText, text, uuid } from "@/lib/forms";
 
 const ENTITY_TYPES = ["individual", "llc", "partnership", "corporation", "trust"] as const;
@@ -17,6 +18,7 @@ function oneOf<T extends readonly string[]>(value: string | null, allowed: T, fa
 function state(form: FormData): string {
   const s = requiredText(form, "state", 2).toUpperCase();
   if (!/^[A-Z]{2}$/.test(s)) throw new FormError("State must be a two-letter code");
+  if (!isServedState(s)) throw new FormError(notServedMessage(s));
   return s;
 }
 
@@ -27,6 +29,11 @@ export async function completeOnboarding(_prev: ActionState, form: FormData): Pr
     const workspaceName = requiredText(form, "workspace_name", 100);
     const entityName = text(form, "entity_name", { max: 100 }) ?? workspaceName;
     const entityType = oneOf(text(form, "entity_type"), ENTITY_TYPES, "individual");
+    // New owners tell us where their rentals are; we don't serve every state yet.
+    const rentalState = requiredText(form, "rental_state", 2).toUpperCase();
+    if (!isServedState(rentalState)) {
+      throw new FormError(`${notServedMessage(rentalState)} Check back later as we add states.`);
+    }
 
     const { data: existing } = await supabase.from("workspaces").select("id").order("created_at").limit(1).maybeSingle();
     let workspaceId = existing?.id as string | undefined;

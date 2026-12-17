@@ -1,5 +1,6 @@
 "use server";
 
+import { isServedState, notServedMessage } from "@/lib/launch-states";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { requireWorkspace } from "@/lib/auth";
@@ -57,6 +58,7 @@ export async function updatePropertyDetails(_prev: ActionState, form: FormData):
     const id = uuid(form, "id", { required: true })!;
     const state = requiredText(form, "state", 2).toUpperCase();
     if (!/^[A-Z]{2}$/.test(state)) throw new FormError("State must be a two-letter code");
+    if (!isServedState(state)) throw new FormError(notServedMessage(state));
     const { error } = await supabase.from("properties").update({
       name: requiredText(form, "name", 100),
       property_type: oneOf(form, "property_type", ["single_family", "multi_family", "condo", "townhouse", "mobile_home", "other"], "single_family"),

@@ -1,7 +1,11 @@
 "use client";
 
-import { useActionState, type ReactNode } from "react";
+import { useActionState, useEffect, useRef, type ReactNode } from "react";
 import type { ActionState } from "@/lib/forms";
+
+declare global {
+  interface Window { turnstile?: { reset: (widget?: string | HTMLElement) => void } }
+}
 
 /** A form bound to a Server Action that shows errors and a pending state. */
 export function ActionForm({
@@ -16,8 +20,16 @@ export function ActionForm({
   className?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
+  const formRef = useRef<HTMLFormElement>(null);
+  // A captcha token works once, so get a fresh one after every submit.
+  useEffect(() => {
+    if (!state || !window.turnstile) return;
+    formRef.current?.querySelectorAll<HTMLElement>(".cf-turnstile").forEach((el) => {
+      try { window.turnstile?.reset(el); } catch { /* widget not rendered yet */ }
+    });
+  }, [state]);
   return (
-    <form action={formAction} className={className}>
+    <form ref={formRef} action={formAction} className={className}>
       {children}
       {state?.error && (
         <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">

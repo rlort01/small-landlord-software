@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
+import { Captcha } from "@/components/captcha";
 import { Card, Field, Input } from "@/components/ui";
 import { signIn, signUp } from "@/lib/actions/auth";
 import { SkipLogo, Tagline } from "@/components/brand";
@@ -21,7 +22,9 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
           </Suspense>
           <Field label="Email"><Input name="email" type="email" autoComplete="email" required /></Field>
           <Field label="Password"><Input name="password" type="password" autoComplete="current-password" required /></Field>
+          <Captcha />
         </ActionForm>
+        <p className="mt-4 text-sm"><a href="/forgot-password" className="text-brand-700 underline">Forgot your password?</a></p>
       </Card>
       <Card title="Create an account">
         <ActionForm action={signUp} submitLabel="Create account">
@@ -39,6 +42,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
               <a href="/privacy" target="_blank" className="text-brand-700 underline">Privacy Policy</a>, and I&apos;m at least 18.
             </span>
           </label>
+          <Captcha />
         </ActionForm>
       </Card>
     </main>

@@ -1,5 +1,7 @@
 "use server";
 
+import { verifyCaptcha, clientIp } from "@/lib/captcha";
+
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
@@ -56,6 +58,7 @@ export async function submitApplication(_prev: ActionState, form: FormData): Pro
     const app = parseApplicationForm(form);
     const consent = parseConsent(form, app.first_name, app.last_name);
     const h = await headers();
+    await verifyCaptcha(form, clientIp(h));
     const supabase = await createClient();
     const { data, error } = await supabase.rpc("submit_rental_application", {
       p_token: token,
