@@ -4,12 +4,11 @@ import { Card, Field, Input, PageHeader, Select } from "@/components/ui";
 import { startPayment } from "@/lib/actions/portal";
 import { requireTenant } from "@/lib/auth";
 import { providerStatus } from "@/lib/payments";
-import { TenantBankConnect } from "@/components/tenant-bank-connect";
 
 export default function PayPage({ searchParams }: PageProps<"/portal/pay">) {
   return (
     <>
-      <PageHeader title="Pay rent" description="Bank payments (ACH) are free. Cards add a 2.99% + $0.30 convenience fee." />
+      <PageHeader title="Pay rent" description="Bank payments (ACH) are free unless your landlord passes on the bank's processing fee (0.8%, at most $5). Cards add a 2.99% + $0.30 convenience fee." />
       <Suspense fallback={<p className="text-sm text-zinc-500">Loading…</p>}>
         <PayForm searchParams={searchParams} />
       </Suspense>
@@ -19,19 +18,19 @@ export default function PayPage({ searchParams }: PageProps<"/portal/pay">) {
 
 async function PayForm({ searchParams }: { searchParams: PageProps<"/portal/pay">["searchParams"] }) {
   const { lease } = await searchParams;
-  const { leases, tenants, supabase } = await requireTenant();
+  const { leases } = await requireTenant();
   const active = leases.filter((l) => l.status === "active");
   const selected = active.find((l) => l.lease_id === lease) ?? active[0];
   if (!selected) return <Card><p className="text-sm text-zinc-500">You have no active lease to pay.</p></Card>;
-  const { stripe: stripeOn, moov: moovOn } = providerStatus();
-  const bankLabel = moovOn
-    ? ((await supabase.from("tenants").select("moov_bank_label").in("id", tenants.map((t) => t.id)))
-        .data?.find((t) => t.moov_bank_label)?.moov_bank_label as string | undefined) ?? null
-    : null;
+  const { stripe: stripeOn, connect } = providerStatus();
   return (
     <Card className="max-w-lg">
-      {moovOn && <TenantBankConnect current={bankLabel} />}
-      {selected.payments_mode === "sandbox" && !moovOn && (
+      {connect && (
+        <p className="mb-4 text-sm text-zinc-600">
+          You&apos;ll finish on Stripe&apos;s secure page. For a bank payment, sign in to your bank there to connect it; we never see your account number.
+        </p>
+      )}
+      {selected.payments_mode === "sandbox" && !connect && (
         <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
           Test mode: bank payments are simulated and post to your ledger right away. {stripeOn ? "Card payments open Stripe's test checkout (use card 4242 4242 4242 4242)." : "Card payments are simulated too."}
         </p>
@@ -47,7 +46,7 @@ async function PayForm({ searchParams }: { searchParams: PageProps<"/portal/pay"
         </Field>
         <fieldset className="space-y-2">
           <legend className="mb-1 text-sm font-medium">Pay with</legend>
-          <label className="flex items-center gap-2 text-sm"><input type="radio" name="method" value="ach" defaultChecked /> Bank account (ACH), free, 1–3 business days</label>
+          <label className="flex items-center gap-2 text-sm"><input type="radio" name="method" value="ach" defaultChecked /> Bank account (ACH), 1–3 business days, free or at most $5 (any fee shows at checkout)</label>
           <label className="flex items-center gap-2 text-sm"><input type="radio" name="method" value="card" /> Debit or credit card, 2.99% + $0.30</label>
         </fieldset>
       </ActionForm>

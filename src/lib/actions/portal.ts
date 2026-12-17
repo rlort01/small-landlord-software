@@ -8,7 +8,7 @@ import { requireTenant, requireUser } from "@/lib/auth";
 import { type ActionState, FormError, dollars, handle, requiredText, text, uuid } from "@/lib/forms";
 import { CATEGORIES, PRIORITIES } from "@/lib/maintenance";
 import { providerFor, providerStatus, totalCharged } from "@/lib/payments";
-import { bankMethod, createRentTransfer } from "@/lib/integrations/moov";
+import { rentCheckout } from "@/lib/integrations/stripe-connect";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { appUrl } from "@/lib/integrations/email";
 import { stripe } from "@/lib/integrations/stripe";
@@ -64,7 +64,11 @@ export async function addTenantPhotos(requestId: string, paths: string[]): Promi
   });
 }
 
-/** Starts an online payment. Sandbox payments settle at once; card payments go to Stripe Checkout. */
+/**
+ * Starts an online payment. Sandbox payments settle at once. With Stripe
+ * Connect on, bank and card payments go through Stripe Checkout straight to the
+ * owner's account; otherwise only cards go to (test) Stripe Checkout.
+ */
 export async function startPayment(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
     const { supabase, lease, tenantId } = await tenantOnLease(uuid(form, "lease_id", { required: true })!);
@@ -72,13 +76,23 @@ export async function startPayment(_prev: ActionState, form: FormData): Promise<
     const amount = dollars(form, "amount", { required: true })!;
     if (amount > 5_000_000) throw new FormError("For payments over $50,000, contact your landlord.");
     const provider = providerFor(method, providerStatus());
-    const { fee, total } = totalCharged(amount, method);
+    // With Connect on, rent is charged on the owner's own Stripe account; check it first.
+    const owner = provider === "stripe" && providerStatus().connect ? await connectReady(tenantId, lease.lease_id) : null;
+    const { fee, total } = totalCharged(amount, method, { achFeeToTenant: owner?.achFeeToTenant });
     const id = crypto.randomUUID();
 
     let providerRef: string | null = null;
     let checkoutUrl: string | null = null;
-    if (provider === "moov") await moovReady(tenantId, lease.lease_id); // fail before recording anything
-    if (provider === "stripe") {
+    const label = `${lease.property_name} ${lease.unit_label}`;
+    if (owner) {
+      const session = await rentCheckout({
+        paymentId: id, method, accountId: owner.accountId, email: owner.tenantEmail, rentCents: amount, feeCents: fee, label,
+        successUrl: `${appUrl()}/portal?paid=${method === "ach" ? "processing" : "pending"}`,
+        cancelUrl: `${appUrl()}/portal/pay?lease=${lease.lease_id}`,
+      });
+      providerRef = session.id;
+      checkoutUrl = session.url;
+    } else if (provider === "stripe") {
       const session = await stripe<{ id: string; url: string }>("checkout/sessions", {
         mode: "payment",
         client_reference_id: id,
@@ -88,7 +102,7 @@ export async function startPayment(_prev: ActionState, form: FormData): Promise<
         "line_items[0][quantity]": 1,
         "line_items[0][price_data][currency]": "usd",
         "line_items[0][price_data][unit_amount]": total,
-        "line_items[0][price_data][product_data][name]": `Rent payment, ${lease.property_name} ${lease.unit_label}`,
+        "line_items[0][price_data][product_data][name]": `Rent payment, ${label}`,
         "line_items[0][price_data][product_data][description]": fee ? `Includes card fee of $${(fee / 100).toFixed(2)}` : undefined,
         success_url: `${appUrl()}/portal?paid=pending`,
         cancel_url: `${appUrl()}/portal/pay?lease=${lease.lease_id}`,
@@ -112,11 +126,6 @@ export async function startPayment(_prev: ActionState, form: FormData): Promise<
     if (error) throw error;
 
     if (checkoutUrl) redirect(checkoutUrl);
-    if (provider === "moov") {
-      await sendMoovTransfer(id, tenantId, lease.lease_id, amount, `Rent ${lease.property_name} ${lease.unit_label}`);
-      revalidatePath("/portal");
-      redirect("/portal?paid=processing");
-    }
     const { error: settleError } = await supabase.rpc("settle_payment", { p_payment_id: id });
     if (settleError) throw settleError;
     await sendPaymentReceipt(supabase, id);
@@ -165,35 +174,22 @@ export async function markNotificationsRead(): Promise<void> {
   revalidatePath("/app", "layout");
 }
 
-/** The tenant's bank (debit) and the owner's bank (credit) for a Moov rent transfer. */
-async function moovReady(tenantId: string, leaseId: string) {
+/**
+ * The owner's Stripe account rent is charged on, whether they pass the bank
+ * fee to tenants, and the tenant's email for Stripe's receipt. Checked before
+ * anything is recorded.
+ */
+async function connectReady(tenantId: string, leaseId: string) {
   const db = createAdminClient();
   const [{ data: tenant }, { data: lease }] = await Promise.all([
-    db.from("tenants").select("moov_account_id").eq("id", tenantId).single(),
-    db.from("leases").select("units!inner(properties!inner(entities!inner(moov_account_id)))").eq("id", leaseId).single(),
+    db.from("tenants").select("email").eq("id", tenantId).single(),
+    db.from("leases").select("units!inner(properties!inner(entities!inner(stripe_account_id, stripe_payouts_ready, ach_fee_to_tenant)))").eq("id", leaseId).single(),
   ]);
-  const ownerAccount = (lease?.units as unknown as { properties: { entities: { moov_account_id: string | null } } } | undefined)
-    ?.properties.entities.moov_account_id;
-  if (!ownerAccount) throw new FormError("Your landlord hasn't finished setting up bank payments yet. Pay by card, or ask them to finish setup.");
-  if (!tenant?.moov_account_id) throw new FormError("Connect your bank account first (the button above), then pay.");
-  const [source, destination] = await Promise.all([
-    bankMethod(tenant.moov_account_id, "ach-debit-collect"),
-    bankMethod(ownerAccount, "ach-credit-standard"),
-  ]);
-  if (!source) throw new FormError("Your bank account isn't verified yet. Reconnect it and try again.");
-  if (!destination) throw new FormError("Your landlord's payout bank isn't ready yet. Pay by card, or try again later.");
-  return { source: source.paymentMethodID, destination: destination.paymentMethodID };
-}
-
-async function sendMoovTransfer(paymentId: string, tenantId: string, leaseId: string, amountCents: number, description: string) {
-  const db = createAdminClient();
-  try {
-    const { source, destination } = await moovReady(tenantId, leaseId);
-    const transfer = await createRentTransfer({ paymentId, amountCents, sourcePaymentMethodId: source, destinationPaymentMethodId: destination, description });
-    const { error } = await db.from("payments").update({ provider_ref: transfer.transferID, status: "processing" }).eq("id", paymentId);
-    if (error) throw error;
-  } catch (e) {
-    await db.rpc("fail_payment", { p_payment_id: paymentId, p_reason: e instanceof Error ? e.message.slice(0, 200) : "Transfer failed", p_status: "failed" });
-    throw e instanceof FormError ? e : new FormError("The bank payment couldn't be started. Nothing was charged. Please try again.");
+  const owner = (lease?.units as unknown as {
+    properties: { entities: { stripe_account_id: string | null; stripe_payouts_ready: boolean; ach_fee_to_tenant: boolean } };
+  } | undefined)?.properties.entities;
+  if (!owner?.stripe_account_id || !owner.stripe_payouts_ready) {
+    throw new FormError("Your landlord hasn't finished setting up online rent payments yet. Please ask them to finish setup.");
   }
+  return { accountId: owner.stripe_account_id, achFeeToTenant: owner.ach_fee_to_tenant, tenantEmail: (tenant?.email as string | null) ?? null };
 }
