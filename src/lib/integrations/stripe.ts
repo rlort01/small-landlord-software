@@ -10,7 +10,9 @@ function encode(params: Params): string {
   return body.toString();
 }
 
-export async function stripe<T = Record<string, unknown>>(path: string, params: Params = {}, method: "GET" | "POST" = "POST"): Promise<T> {
+export async function stripe<T = Record<string, unknown>>(
+  path: string, params: Params = {}, method: "GET" | "POST" = "POST", opts: { idempotencyKey?: string } = {},
+): Promise<T> {
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) throw new Error("Stripe is not set up yet");
   if (key.startsWith("sk_live") && process.env.STRIPE_ALLOW_LIVE !== "true") {
@@ -19,7 +21,11 @@ export async function stripe<T = Record<string, unknown>>(path: string, params: 
   const url = `https://api.stripe.com/v1/${path}${method === "GET" && Object.keys(params).length ? `?${encode(params)}` : ""}`;
   const res = await fetch(url, {
     method,
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/x-www-form-urlencoded" },
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+      ...(opts.idempotencyKey ? { "Idempotency-Key": opts.idempotencyKey } : {}),
+    },
     body: method === "POST" ? encode(params) : undefined,
   });
   const json = (await res.json()) as T & { error?: { message?: string } };

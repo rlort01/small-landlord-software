@@ -62,5 +62,23 @@ do $$ begin
   end if;
 end $$;
 
+-- Stripe Connect ids: only the service role sets them too.
+update public.entities set stripe_account_id = 'acct_stripe_ok', stripe_payouts_ready = true where id = '00000000-0000-0000-0000-00000000502a';
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000505a', true);
+select pg_temp.expect_error($$update public.entities set stripe_account_id = 'acct_evil' where id = '00000000-0000-0000-0000-00000000502a'$$, 'payout setup only');
+select pg_temp.expect_error($$update public.entities set stripe_payouts_ready = false where id = '00000000-0000-0000-0000-00000000502a'$$, 'payout setup only');
+select pg_temp.expect_error($$update public.tenants set stripe_customer_id = 'cus_evil' where id = '00000000-0000-0000-0000-00000000506a'$$, 'payment setup only');
+insert into public.entities (id, workspace_id, name, entity_type, stripe_account_id, stripe_payouts_ready)
+  values ('00000000-0000-0000-0000-00000000502f', '00000000-0000-0000-0000-00000000501a', 'Sneaky LLC', 'llc', 'acct_evil', true);
+reset role;
+do $$ begin
+  if (select stripe_account_id from public.entities where id = '00000000-0000-0000-0000-00000000502a') <> 'acct_stripe_ok'
+     or (select stripe_account_id from public.entities where id = '00000000-0000-0000-0000-00000000502f') is not null
+     or (select stripe_payouts_ready from public.entities where id = '00000000-0000-0000-0000-00000000502f') then
+    raise exception 'FAILED stripe connect guards';
+  end if;
+end $$;
+
 \echo import/solo tests passed
 rollback;

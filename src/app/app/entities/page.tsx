@@ -1,4 +1,4 @@
-import { checkPayoutSetup, startPayoutSetup } from "@/lib/actions/moov";
+import { checkPayoutSetup, startPayoutSetup } from "@/lib/actions/payouts";
 import { providerStatus } from "@/lib/payments";
 import { Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
@@ -38,29 +38,29 @@ async function EntityList() {
   const { supabase } = await requireWorkspace();
   const { data, error } = await supabase
     .from("entities")
-    .select("id, name, entity_type, archived_at, moov_account_id, moov_invite_code, properties(count)")
+    .select("id, name, entity_type, archived_at, stripe_account_id, stripe_payouts_ready, properties(count)")
     .is("properties.archived_at", null)
     .order("name");
   if (error) throw new Error(error.message);
-  const moovOn = providerStatus().moov;
+  const payoutsOn = providerStatus().connect;
   const active = (data ?? []).filter((e) => !e.archived_at);
   const archived = (data ?? []).filter((e) => e.archived_at);
   return (
     <>
-      <Table head={moovOn ? ["Name", "Type", "Properties", "Rent payouts", ""] : ["Name", "Type", "Properties", ""]} empty={!active.length && <EmptyState>No entities yet.</EmptyState>}>
+      <Table head={payoutsOn ? ["Name", "Type", "Properties", "Rent payouts", ""] : ["Name", "Type", "Properties", ""]} empty={!active.length && <EmptyState>No entities yet.</EmptyState>}>
         {active.map((e) => (
           <tr key={e.id}>
             <Td>{e.name}</Td>
             <Td>{TYPE_LABELS[e.entity_type] ?? e.entity_type}</Td>
             <Td>{(e.properties as unknown as { count: number }[])[0]?.count ?? 0}</Td>
-            {moovOn && (
+            {payoutsOn && (
               <Td>
-                {e.moov_account_id ? <Badge tone="green">Bank payouts on</Badge> : (
+                {e.stripe_payouts_ready ? <Badge tone="green">Bank payouts on</Badge> : (
                   <div className="flex flex-wrap gap-2">
-                    <ActionForm action={startPayoutSetup} submitLabel={e.moov_invite_code ? "Continue setup" : "Set up payouts"} className="space-y-1">
+                    <ActionForm action={startPayoutSetup} submitLabel={e.stripe_account_id ? "Continue setup" : "Set up payouts"} className="space-y-1">
                       <input type="hidden" name="entity_id" value={e.id} />
                     </ActionForm>
-                    {e.moov_invite_code && (
+                    {e.stripe_account_id && (
                       <ActionForm action={checkPayoutSetup} submitLabel="I finished, check" className="space-y-1">
                         <input type="hidden" name="entity_id" value={e.id} />
                       </ActionForm>
@@ -73,10 +73,10 @@ async function EntityList() {
           </tr>
         ))}
       </Table>
-      {moovOn && (
+      {payoutsOn && (
         <p className="mt-3 text-xs text-zinc-500">
-          Rent payouts: our payment partner Moov verifies each owner and the bank account rent is paid into. Tenants&apos; bank
-          payments go straight from their bank to yours; we never hold the money.
+          Rent payouts: our payment partner Stripe verifies each owner and the bank account rent is paid into. Tenants&apos;
+          bank and card payments go to that owner&apos;s Stripe account and out to your bank; we never hold the money.
         </p>
       )}
       <p className="mt-3 text-xs text-zinc-500">

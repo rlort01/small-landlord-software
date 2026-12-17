@@ -4,7 +4,6 @@ import { Card, Field, Input, PageHeader, Select } from "@/components/ui";
 import { startPayment } from "@/lib/actions/portal";
 import { requireTenant } from "@/lib/auth";
 import { providerStatus } from "@/lib/payments";
-import { TenantBankConnect } from "@/components/tenant-bank-connect";
 
 export default function PayPage({ searchParams }: PageProps<"/portal/pay">) {
   return (
@@ -19,19 +18,19 @@ export default function PayPage({ searchParams }: PageProps<"/portal/pay">) {
 
 async function PayForm({ searchParams }: { searchParams: PageProps<"/portal/pay">["searchParams"] }) {
   const { lease } = await searchParams;
-  const { leases, tenants, supabase } = await requireTenant();
+  const { leases } = await requireTenant();
   const active = leases.filter((l) => l.status === "active");
   const selected = active.find((l) => l.lease_id === lease) ?? active[0];
   if (!selected) return <Card><p className="text-sm text-zinc-500">You have no active lease to pay.</p></Card>;
-  const { stripe: stripeOn, moov: moovOn } = providerStatus();
-  const bankLabel = moovOn
-    ? ((await supabase.from("tenants").select("moov_bank_label").in("id", tenants.map((t) => t.id)))
-        .data?.find((t) => t.moov_bank_label)?.moov_bank_label as string | undefined) ?? null
-    : null;
+  const { stripe: stripeOn, connect } = providerStatus();
   return (
     <Card className="max-w-lg">
-      {moovOn && <TenantBankConnect current={bankLabel} />}
-      {selected.payments_mode === "sandbox" && !moovOn && (
+      {connect && (
+        <p className="mb-4 text-sm text-zinc-600">
+          You&apos;ll finish on Stripe&apos;s secure page. For a bank payment, sign in to your bank there to connect it; we never see your account number.
+        </p>
+      )}
+      {selected.payments_mode === "sandbox" && !connect && (
         <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
           Test mode: bank payments are simulated and post to your ledger right away. {stripeOn ? "Card payments open Stripe's test checkout (use card 4242 4242 4242 4242)." : "Card payments are simulated too."}
         </p>

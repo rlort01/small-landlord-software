@@ -8,24 +8,25 @@ export function cardFeeCents(amountCents: number): number {
 export type PaymentMethod = "ach" | "card";
 
 export interface ProviderStatus {
-  /** Real Stripe test-mode checkout for cards. */
+  /** Stripe Checkout for cards (test mode during the pilot). */
   stripe: boolean;
-  /** Real Moov transfers for ACH (bank linked through Plaid; webhooks need the service key). */
-  moov: boolean;
+  /**
+   * Stripe Connect: rent (bank or card) goes straight to the owner's connected
+   * account. Needs STRIPE_CONNECT_ENABLED=true and the service key, because
+   * webhooks settle payments and only the server may set payout accounts.
+   */
+  connect: boolean;
 }
 
 export function providerStatus(env: Record<string, string | undefined> = process.env): ProviderStatus {
-  return {
-    stripe: !!env.STRIPE_SECRET_KEY,
-    moov: !!(env.MOOV_PUBLIC_KEY && env.MOOV_SECRET_KEY && env.MOOV_PLATFORM_ACCOUNT_ID
-      && env.PLAID_CLIENT_ID && env.PLAID_SECRET && env.SUPABASE_SECRET_KEY),
-  };
+  const stripe = !!env.STRIPE_SECRET_KEY;
+  return { stripe, connect: stripe && env.STRIPE_CONNECT_ENABLED === "true" && !!env.SUPABASE_SECRET_KEY };
 }
 
 /** Which provider handles a method; "sandbox" settles instantly for testing. */
-export function providerFor(method: PaymentMethod, status: ProviderStatus): "sandbox" | "stripe" | "moov" {
+export function providerFor(method: PaymentMethod, status: ProviderStatus): "sandbox" | "stripe" {
+  if (status.connect) return "stripe";
   if (method === "card" && status.stripe) return "stripe";
-  if (method === "ach" && status.moov) return "moov";
   return "sandbox";
 }
 
