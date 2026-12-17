@@ -1,47 +1,55 @@
-/** Lease document templates with {{merge_fields}}. */
+/**
+ * Owner-written document templates with {{merge_fields}}. SkipPM ships no sample
+ * documents: every template is written by the owner, alone or with Skip's help.
+ */
 
 export const MERGE_FIELDS = [
   "date", "owner_name", "tenant_names", "property_name", "property_address", "unit_label",
-  "start_date", "end_date", "rent", "rent_due_day", "deposit", "late_fee", "grace_days", "state",
+  "start_date", "end_date", "rent", "rent_due_day", "deposit", "late_fee", "grace_days", "state", "balance_due",
 ] as const;
 export type MergeField = (typeof MERGE_FIELDS)[number];
 
 /** Replaces {{field}} placeholders. Unknown fields are left visible so the owner notices them. */
 export function renderTemplate(body: string, values: Partial<Record<MergeField, string>> & Record<string, string | undefined>): string {
-  return body.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (match, key: string) =>
+  return body.replace(/\{\{\s*([a-z_][a-z0-9_]*)\s*\}\}/g, (match, key: string) =>
     Object.hasOwn(values, key) && values[key] !== undefined ? values[key]! : match);
 }
 
-export const DEFAULT_LEASE_TEMPLATE = `RESIDENTIAL LEASE AGREEMENT
+export const TEMPLATE_CATEGORIES = [
+  ["lease", "Lease"],
+  ["renewal", "Renewal / extension"],
+  ["addendum", "Addendum"],
+  ["termination", "Termination / non-renewal"],
+  ["notice", "Notice"],
+  ["rent", "Rent letter"],
+  ["move_in_out", "Move-in / move-out"],
+  ["other", "Other"],
+] as const;
+export type TemplateCategory = (typeof TEMPLATE_CATEGORIES)[number][0];
 
-Date: {{date}}
+export function isTemplateCategory(v: unknown): v is TemplateCategory {
+  return TEMPLATE_CATEGORIES.some(([k]) => k === v);
+}
 
-Landlord: {{owner_name}}
-Tenant(s): {{tenant_names}}
-Premises: {{property_address}}, Unit {{unit_label}}
+export function categoryLabel(v: string): string {
+  return TEMPLATE_CATEGORIES.find(([k]) => k === v)?.[1] ?? "Other";
+}
 
-1. TERM. This lease begins on {{start_date}} and ends on {{end_date}}. If no end date is given, the tenancy is month to month.
+/**
+ * The owner's own {{fields}} in a template: placeholders that don't fill in from
+ * the lease, asked for when a document is created. In order, without repeats.
+ */
+export function customFields(body: string): string[] {
+  const known = new Set<string>(MERGE_FIELDS);
+  const out: string[] = [];
+  for (const m of body.matchAll(/\{\{\s*([a-z_][a-z0-9_]*)\s*\}\}/g)) {
+    if (!known.has(m[1]) && !out.includes(m[1])) out.push(m[1]);
+  }
+  return out.slice(0, 30);
+}
 
-2. RENT. Tenant will pay {{rent}} per month, due on day {{rent_due_day}} of each month, through the online portal or another method the Landlord accepts.
-
-3. LATE CHARGES. If rent is not received within {{grace_days}} days after the due date, a late charge of {{late_fee}} applies, to the extent allowed by the law of {{state}}.
-
-4. SECURITY DEPOSIT. Tenant will pay a security deposit of {{deposit}}. Landlord will hold and return the deposit as required by the law of {{state}}, less lawful deductions, with an itemized statement.
-
-5. USE AND OCCUPANCY. The premises are for residential use only by the Tenant(s) and the occupants listed with this lease.
-
-6. MAINTENANCE AND REPAIRS. Tenant will keep the premises clean and report needed repairs promptly through the portal. Landlord will make repairs required by law within a reasonable time.
-
-7. ENTRY. Landlord may enter with the notice required by law, or at any time in an emergency.
-
-8. UTILITIES. Tenant pays the utilities listed as tenant-paid on the property record unless the parties agree otherwise in writing.
-
-9. PETS AND VEHICLES. Only the pets and vehicles listed with this lease are permitted unless the Landlord agrees in writing.
-
-10. REQUIRED DISCLOSURES. Any disclosures required by federal, state or local law (for example, lead-based paint for homes built before 1978) are attached and form part of this lease.
-
-11. ENTIRE AGREEMENT. This lease and its attachments are the entire agreement. Changes must be in writing and signed by both parties.
-
-12. ELECTRONIC SIGNATURES. The parties agree to sign this lease electronically and that electronic signatures have the same effect as handwritten ones.
-
-This template is general information, not legal advice. Have it reviewed by a landlord-tenant attorney in your state before use.`;
+/** "pay_by_date" -> "Pay by date" */
+export function fieldLabel(name: string): string {
+  const s = name.replace(/_/g, " ").trim();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
