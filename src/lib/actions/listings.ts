@@ -1,5 +1,8 @@
 "use server";
 
+import { headers } from "next/headers";
+import { clientIp, verifyCaptcha } from "@/lib/captcha";
+
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireWorkspace } from "@/lib/auth";
@@ -278,6 +281,7 @@ export async function inviteLeadToApply(_prev: ActionState, form: FormData): Pro
 export async function submitInquiry(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
     if (text(form, "company_website")) return { ok: "Thanks!" }; // honeypot
+    await verifyCaptcha(form, clientIp(await headers()));
     const slug = text(form, "slug", { required: true, max: 12 })!;
     const supabase = await createClient();
     const { data: info } = await supabase.rpc("listing_public", { p_slug: slug });

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
+import { Captcha } from "@/components/captcha";
 import { SkipLogo } from "@/components/brand";
 import { Card, Field, Input, Select, Textarea } from "@/components/ui";
 import { submitInquiry } from "@/lib/actions/listings";
@@ -108,6 +109,7 @@ async function ListingView({ params }: { params: PageProps<"/rent/[slug]">["para
                 <Field key={i} label={q}><Input name={`answer_${i}`} required maxLength={1000} /></Field>
               ))}
               <Field label="Message (optional)"><Textarea name="message" rows={3} maxLength={2000} /></Field>
+              <Captcha />
             </ActionForm>
           </Card>
           <p className="text-xs text-zinc-500">{FAIR_HOUSING_NOTE}</p>
