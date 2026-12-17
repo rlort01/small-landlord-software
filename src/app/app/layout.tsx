@@ -22,7 +22,7 @@ const allNav = [
   { href: "/app/loans", label: "Loans" },
   { href: "/app/screening", label: "Screening", feature: "screening" },
   { href: "/app/compliance", label: "State rules", feature: "stateRules" },
-  { href: "/app/forms", label: "Forms" },
+  { href: "/app/forms", label: "Documents" },
   { href: "/app/templates", label: "Templates" },
   { href: "/app/entities", label: "Owners & LLCs" },
   { href: "/app/team", label: "Team" },

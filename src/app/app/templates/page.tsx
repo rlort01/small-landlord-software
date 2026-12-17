@@ -1,16 +1,19 @@
+import Link from "next/link";
 import { Suspense } from "react";
-import { ActionForm } from "@/components/action-form";
 import { RemoveButton } from "@/components/archive-controls";
-import { Card, EmptyState, Field, Input, PageHeader, Select, Table, Td, Textarea } from "@/components/ui";
+import { OwnerDocsAckCard, OwnerDocsReminder } from "@/components/owner-docs-ack";
+import { TemplateEditor } from "@/components/template-editor";
+import { Badge, Card, EmptyState, PageHeader, Table, Td } from "@/components/ui";
 import { US_STATES } from "@/lib/address/states";
-import { archiveTemplate, saveTemplate } from "@/lib/actions/esign";
+import { archiveTemplate } from "@/lib/actions/esign";
 import { requireWorkspace } from "@/lib/auth";
-import { DEFAULT_LEASE_TEMPLATE, MERGE_FIELDS } from "@/lib/leases/template";
+import { categoryLabel, TEMPLATE_CATEGORIES } from "@/lib/leases/template";
+import { hasOwnerDocsAck } from "@/lib/owner-docs-ack";
 
 export default function TemplatesPage({ searchParams }: PageProps<"/app/templates">) {
   return (
     <>
-      <PageHeader title="Lease templates" description="Reusable lease and addendum text. Fields in {{double_braces}} fill in from the lease when you create a document." />
+      <PageHeader title="Your templates" description="Write and keep as many templates as you need: leases, renewals, addenda, terminations, notices and letters. Skip can help you draft them." />
       <Suspense fallback={<p className="text-sm text-zinc-500">Loading…</p>}><Templates searchParams={searchParams} /></Suspense>
     </>
   );
@@ -18,39 +21,38 @@ export default function TemplatesPage({ searchParams }: PageProps<"/app/template
 
 async function Templates({ searchParams }: { searchParams: PageProps<"/app/templates">["searchParams"] }) {
   const { id } = await searchParams;
-  const { supabase } = await requireWorkspace();
-  const { data } = await supabase.from("lease_templates").select("id, name, state, body, created_at").is("archived_at", null).order("name");
-  const editing = (data ?? []).find((t) => t.id === id);
+  const { supabase, user } = await requireWorkspace();
+  if (!(await hasOwnerDocsAck(supabase, user.id))) return <OwnerDocsAckCard />;
+  const { data } = await supabase.from("lease_templates")
+    .select("id, name, category, state, description, body, ai_assisted, updated_at").is("archived_at", null).order("name");
+  const all = data ?? [];
+  const editing = all.find((t) => t.id === id);
+  const order = TEMPLATE_CATEGORIES.map(([k]) => k as string);
+  const sorted = [...all].sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category) || a.name.localeCompare(b.name));
   return (
-    <div className="grid gap-6 lg:grid-cols-5">
-      <Card title="Your templates" className="lg:col-span-2">
-        <Table head={["Name", "State", ""]} empty={!data?.length && <EmptyState>None yet. The built-in lease is always available.</EmptyState>}>
-          {(data ?? []).map((t) => (
-            <tr key={t.id}>
-              <Td><a className="font-medium hover:underline" href={`/app/templates?id=${t.id}`}>{t.name}</a></Td>
-              <Td>{t.state ?? "Any"}</Td>
-              <Td className="text-right"><RemoveButton action={archiveTemplate} id={t.id} label={t.name} /></Td>
-            </tr>
-          ))}
-        </Table>
-        <p className="mt-4 text-xs text-zinc-500">Available fields: {MERGE_FIELDS.map((f) => `{{${f}}}`).join(", ")}</p>
-        <p className="mt-2 text-xs text-zinc-500">Templates are general information, not legal advice. Have each state&apos;s version reviewed by a landlord-tenant attorney.</p>
-      </Card>
-      <Card title={editing ? `Edit ${editing.name}` : "New template"} className="lg:col-span-3">
-        <ActionForm action={saveTemplate} submitLabel="Save template" key={editing?.id ?? "new"}>
-          {editing && <input type="hidden" name="id" value={editing.id} />}
-          <div className="grid grid-cols-3 gap-3">
-            <div className="col-span-2"><Field label="Name"><Input name="name" required maxLength={120} defaultValue={editing?.name ?? "Residential lease"} /></Field></div>
-            <Field label="State (optional)">
-              <Select name="state" defaultValue={editing?.state ?? ""}>
-                <option value="">Any state</option>
-                {US_STATES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-              </Select>
-            </Field>
-          </div>
-          <Field label="Text"><Textarea name="body" required rows={24} defaultValue={editing?.body ?? DEFAULT_LEASE_TEMPLATE} /></Field>
-        </ActionForm>
-      </Card>
-    </div>
+    <>
+      <OwnerDocsReminder />
+      <div className="grid gap-6 lg:grid-cols-5">
+        <Card title="Templates" className="lg:col-span-2">
+          <Table head={["Name", "Type", ""]} empty={!all.length && <EmptyState>None yet. Write your first one, or ask Skip to draft it.</EmptyState>}>
+            {sorted.map((t) => (
+              <tr key={t.id} className={t.id === editing?.id ? "bg-brand-50 dark:bg-zinc-900" : undefined}>
+                <Td>
+                  <Link className="font-medium hover:underline" href={`/app/templates?id=${t.id}`}>{t.name}</Link>
+                  <div className="text-xs text-zinc-500">{[t.state ?? "Any state", t.description].filter(Boolean).join(" · ")}</div>
+                </Td>
+                <Td><span className="whitespace-nowrap">{categoryLabel(t.category)}</span>{t.ai_assisted && <> <Badge>Skip-assisted</Badge></>}</Td>
+                <Td className="text-right"><RemoveButton action={archiveTemplate} id={t.id} label={t.name} /></Td>
+              </tr>
+            ))}
+          </Table>
+          {editing && <p className="mt-4 text-sm"><Link className="text-brand-700 hover:underline" href="/app/templates">+ New template</Link></p>}
+          <p className="mt-4 text-sm"><Link className="text-brand-700 hover:underline" href="/app/forms">Create a document from a template →</Link></p>
+        </Card>
+        <Card title={editing ? `Edit ${editing.name}` : "New template"} className="lg:col-span-3">
+          <TemplateEditor key={editing?.id ?? "new"} template={editing} states={US_STATES} />
+        </Card>
+      </div>
+    </>
   );
 }

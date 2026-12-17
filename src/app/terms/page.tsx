@@ -21,8 +21,21 @@ export default function TermsPage() {
       <List>
         <li>We are not a property manager, real estate broker, landlord, law firm, accountant or consumer reporting agency.</li>
         <li>We don&apos;t manage, inspect, maintain or show your property, and we don&apos;t act for you with tenants or vendors.</li>
-        <li>Templates, reminders, state-rule checks and answers from Skip (our AI assistant) are general information, not legal, tax or financial advice. Check with a qualified professional before relying on them.</li>
-        <li>You are responsible for following the laws that apply to you, including fair housing, security deposit, late fee, notice and tenant screening laws.</li>
+        <li>Reminders, state-rule checks and answers from Skip (our AI assistant) are general information, not legal, tax or financial advice. Check with a qualified professional before relying on them.</li>
+        <li>You are solely responsible for your properties, your tenants and applicants, and for following the laws that apply to you, including landlord-tenant, fair housing, security deposit, late fee, notice, eviction and tenant screening laws.</li>
+      </List>
+
+      <H2>1A. Your documents are your responsibility</H2>
+      <p>
+        SkipPM lets you write and store your own templates and documents, such as leases, renewals, addenda, terminations, notices
+        and letters, and send them for electronic signature. We do not provide sample or form documents, and we do not review,
+        approve or check any document for legal sufficiency.
+      </p>
+      <List>
+        <li>Every template and document in your account is created by you, even when Skip helped draft it. You alone decide what it says and whether, when and how to use or serve it.</li>
+        <li>Skip&apos;s drafts are produced by artificial intelligence. They can be wrong, incomplete, out of date or unsuitable for your state, city or situation, and no lawyer checks them. You use them entirely at your own risk.</li>
+        <li>Using SkipPM, its templates or Skip does not create an attorney-client relationship or any other professional relationship with us.</li>
+        <li>Before you first use templates or Skip&apos;s writing help, we ask you to confirm these points, and we keep a record of that confirmation.</li>
       </List>
 
       <H2>2. This is a beta</H2>
@@ -84,24 +97,38 @@ export default function TermsPage() {
       <H2>11. Limit of liability</H2>
       <p>
         To the fullest extent the law allows, we are not liable for indirect, incidental, special, consequential or punitive damages,
-        or for lost profits, rent, data or goodwill. Our total liability for any claim about SkipPM is limited to the greater of the
-        amount you paid us in the 12 months before the claim or $100.
+        or for lost profits, rent, data or goodwill, and we are not liable for the content, legality or use of any template or
+        document you create, store or send with SkipPM, or for any decision you make about a property, tenant or applicant. Our total
+        liability for all claims about SkipPM is limited to the greater of the fees you paid us in the 12 months before the claim or $100.
       </p>
 
       <H2>12. Indemnity</H2>
       <p>
-        You agree to defend and hold us harmless from claims by others (including tenants and applicants) arising from your use of
-        SkipPM, your decisions about your properties, or your breaking these terms or the law.
+        You agree to defend, indemnify and hold harmless Motion PMG and its owners, employees and contractors from all claims, losses,
+        fines, damages and costs (including reasonable attorneys&apos; fees) brought by anyone, including tenants, applicants, vendors and
+        government agencies, that arise from: your use of SkipPM; any template or document you create, store, send or rely on,
+        including ones drafted with Skip; your decisions about your properties, tenants or applicants; or your breaking these terms
+        or the law.
       </p>
 
-      <H2>13. Changes and general terms</H2>
+      <H2>13. Disputes: arbitration and class action waiver</H2>
+      <p>
+        Please read this section carefully: it affects how disputes are resolved. Except for claims that qualify for small claims
+        court, you and we agree to resolve any dispute about SkipPM or these terms by final, binding individual arbitration
+        administered by the American Arbitration Association under its Consumer or Commercial Arbitration Rules, as applicable,
+        rather than in court. You and we each waive the right to a jury trial and to bring or join any class, collective or
+        representative action. You may opt out of this section by emailing {LEGAL_CONTACT} within 30 days of first accepting these
+        terms. If the class action waiver is found unenforceable for a claim, that claim must be heard in court, not in arbitration.
+      </p>
+
+      <H2>14. Changes and general terms</H2>
       <p>
         We may update these terms. If a change is significant we&apos;ll email you before it takes effect, and continuing to use SkipPM
         means you accept it. These terms are governed by the laws of the state where Motion PMG is organized, without regard to
         conflict-of-law rules. If part of these terms is unenforceable, the rest still applies.
       </p>
 
-      <H2>14. Contact</H2>
+      <H2>15. Contact</H2>
       <p>Questions? Email {LEGAL_CONTACT}.</p>
     </DocPage>
   );

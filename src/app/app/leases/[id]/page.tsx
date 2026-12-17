@@ -11,6 +11,7 @@ import { endLease, recordPayment, syncLeaseCharges, updateDepositTracking } from
 import { addCoTenant, addOccupant, removeOccupant } from "@/lib/actions/records";
 import { daysUntil, depositReturnDeadline, RULE_LABELS, type StateRule } from "@/lib/compliance";
 import { money, shortDate, todayIso } from "@/lib/format";
+import { categoryLabel } from "@/lib/leases/template";
 
 export default function LeasePage({ params }: PageProps<"/app/leases/[id]">) {
   return (
@@ -46,7 +47,7 @@ async function Lease({ params }: { params: PageProps<"/app/leases/[id]">["params
       .order("balance_cents"),
     supabase.from("lease_balances").select("balance_due_cents, deposit_held_cents").eq("lease_id", id).maybeSingle(),
     supabase.from("lease_documents").select("id, title, status, sent_at, completed_at, created_at").eq("lease_id", id).order("created_at", { ascending: false }),
-    supabase.from("lease_templates").select("id, name, state").is("archived_at", null).order("name"),
+    supabase.from("lease_templates").select("id, name, state, category").is("archived_at", null).order("name"),
     supabase.from("lease_occupants").select("id, name, relationship, date_of_birth").eq("lease_id", id).order("created_at"),
     supabase.from("payments").select("id, amount_cents, method, provider, status, created_at, failure_reason").eq("lease_id", id).order("created_at", { ascending: false }).limit(20),
     supabase.from("state_rules").select("*").eq("state", unitState),
@@ -150,18 +151,24 @@ async function Lease({ params }: { params: PageProps<"/app/leases/[id]">["params
               </tr>
             ))}
           </Table>
-          <ActionForm action={createLeaseDocument} submitLabel="Create document" className="mt-4 flex flex-wrap items-end gap-3">
-            <input type="hidden" name="lease_id" value={lease.id} />
-            <div className="min-w-56 flex-1">
-              <Field label="From template">
-                <Select name="template_id" defaultValue="">
-                  <option value="">Built-in residential lease</option>
-                  {(templates ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}{t.state ? ` (${t.state})` : ""}</option>)}
-                </Select>
-              </Field>
-            </div>
-          </ActionForm>
-          <p className="mt-2 text-xs text-zinc-500"><Link className="text-brand-700 hover:underline" href="/app/templates">Manage templates</Link></p>
+          {templates?.length ? (
+            <ActionForm action={createLeaseDocument} submitLabel="Create document" className="mt-4 flex flex-wrap items-end gap-3">
+              <input type="hidden" name="lease_id" value={lease.id} />
+              <div className="min-w-56 flex-1">
+                <Field label="From your template">
+                  <Select name="template_id" required>
+                    {templates.map((t) => <option key={t.id} value={t.id}>{t.name} ({categoryLabel(t.category)}{t.state ? `, ${t.state}` : ""})</option>)}
+                  </Select>
+                </Field>
+              </div>
+            </ActionForm>
+          ) : (
+            <p className="mt-4 text-sm text-zinc-600">You haven&apos;t written any templates yet.</p>
+          )}
+          <p className="mt-2 text-xs text-zinc-500">
+            <Link className="text-brand-700 hover:underline" href="/app/templates">Your templates</Link> are yours alone: SkipPM provides no sample documents and no legal advice.
+            Templates with your own fields: <Link className="text-brand-700 hover:underline" href="/app/forms">create from the Documents page</Link>.
+          </p>
         </Card>
 
         <Card title={`Deposit and ${unitState} rules`}>
