@@ -8,7 +8,7 @@ import { providerStatus } from "@/lib/payments";
 export default function PayPage({ searchParams }: PageProps<"/portal/pay">) {
   return (
     <>
-      <PageHeader title="Pay rent" description="Bank payments (ACH) are free. Cards add a 2.99% + $0.30 convenience fee." />
+      <PageHeader title="Pay rent" description="Bank payments (ACH) are free unless your landlord passes on the bank's processing fee (0.8%, at most $5). Cards add a 2.99% + $0.30 convenience fee." />
       <Suspense fallback={<p className="text-sm text-zinc-500">Loading…</p>}>
         <PayForm searchParams={searchParams} />
       </Suspense>
@@ -46,7 +46,7 @@ async function PayForm({ searchParams }: { searchParams: PageProps<"/portal/pay"
         </Field>
         <fieldset className="space-y-2">
           <legend className="mb-1 text-sm font-medium">Pay with</legend>
-          <label className="flex items-center gap-2 text-sm"><input type="radio" name="method" value="ach" defaultChecked /> Bank account (ACH), free, 1–3 business days</label>
+          <label className="flex items-center gap-2 text-sm"><input type="radio" name="method" value="ach" defaultChecked /> Bank account (ACH), 1–3 business days, free or at most $5 (any fee shows at checkout)</label>
           <label className="flex items-center gap-2 text-sm"><input type="radio" name="method" value="card" /> Debit or credit card, 2.99% + $0.30</label>
         </fieldset>
       </ActionForm>

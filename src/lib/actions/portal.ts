@@ -8,7 +8,7 @@ import { requireTenant, requireUser } from "@/lib/auth";
 import { type ActionState, FormError, dollars, handle, requiredText, text, uuid } from "@/lib/forms";
 import { CATEGORIES, PRIORITIES } from "@/lib/maintenance";
 import { providerFor, providerStatus, totalCharged } from "@/lib/payments";
-import { createTenantCustomer, rentCheckout } from "@/lib/integrations/stripe-connect";
+import { rentCheckout } from "@/lib/integrations/stripe-connect";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { appUrl } from "@/lib/integrations/email";
 import { stripe } from "@/lib/integrations/stripe";
@@ -76,17 +76,17 @@ export async function startPayment(_prev: ActionState, form: FormData): Promise<
     const amount = dollars(form, "amount", { required: true })!;
     if (amount > 5_000_000) throw new FormError("For payments over $50,000, contact your landlord.");
     const provider = providerFor(method, providerStatus());
-    const { fee, total } = totalCharged(amount, method);
+    // With Connect on, rent is charged on the owner's own Stripe account; check it first.
+    const owner = provider === "stripe" && providerStatus().connect ? await connectReady(tenantId, lease.lease_id) : null;
+    const { fee, total } = totalCharged(amount, method, { achFeeToTenant: owner?.achFeeToTenant });
     const id = crypto.randomUUID();
 
     let providerRef: string | null = null;
     let checkoutUrl: string | null = null;
     const label = `${lease.property_name} ${lease.unit_label}`;
-    if (provider === "stripe" && providerStatus().connect) {
-      // Rent goes straight to the owner's Stripe account (bank or card).
-      const { destination, customerId } = await connectReady(tenantId, lease.lease_id);
+    if (owner) {
       const session = await rentCheckout({
-        paymentId: id, method, customerId, destinationAccountId: destination, rentCents: amount, feeCents: fee, label,
+        paymentId: id, method, accountId: owner.accountId, email: owner.tenantEmail, rentCents: amount, feeCents: fee, label,
         successUrl: `${appUrl()}/portal?paid=${method === "ach" ? "processing" : "pending"}`,
         cancelUrl: `${appUrl()}/portal/pay?lease=${lease.lease_id}`,
       });
@@ -175,26 +175,21 @@ export async function markNotificationsRead(): Promise<void> {
 }
 
 /**
- * The owner's Stripe account rent is paid into, and the tenant's Stripe
- * customer (created on first payment). Checked before anything is recorded.
+ * The owner's Stripe account rent is charged on, whether they pass the bank
+ * fee to tenants, and the tenant's email for Stripe's receipt. Checked before
+ * anything is recorded.
  */
 async function connectReady(tenantId: string, leaseId: string) {
   const db = createAdminClient();
   const [{ data: tenant }, { data: lease }] = await Promise.all([
-    db.from("tenants").select("id, first_name, last_name, email, stripe_customer_id").eq("id", tenantId).single(),
-    db.from("leases").select("units!inner(properties!inner(entities!inner(stripe_account_id, stripe_payouts_ready)))").eq("id", leaseId).single(),
+    db.from("tenants").select("email").eq("id", tenantId).single(),
+    db.from("leases").select("units!inner(properties!inner(entities!inner(stripe_account_id, stripe_payouts_ready, ach_fee_to_tenant)))").eq("id", leaseId).single(),
   ]);
-  const owner = (lease?.units as unknown as { properties: { entities: { stripe_account_id: string | null; stripe_payouts_ready: boolean } } } | undefined)
-    ?.properties.entities;
+  const owner = (lease?.units as unknown as {
+    properties: { entities: { stripe_account_id: string | null; stripe_payouts_ready: boolean; ach_fee_to_tenant: boolean } };
+  } | undefined)?.properties.entities;
   if (!owner?.stripe_account_id || !owner.stripe_payouts_ready) {
     throw new FormError("Your landlord hasn't finished setting up online rent payments yet. Please ask them to finish setup.");
   }
-  if (!tenant) throw new FormError("That lease isn't on your account.");
-  let customerId = tenant.stripe_customer_id as string | null;
-  if (!customerId) {
-    customerId = await createTenantCustomer({ id: tenant.id, name: `${tenant.first_name} ${tenant.last_name}`.trim(), email: tenant.email });
-    const { error } = await db.from("tenants").update({ stripe_customer_id: customerId }).eq("id", tenant.id);
-    if (error) throw error;
-  }
-  return { destination: owner.stripe_account_id, customerId };
+  return { accountId: owner.stripe_account_id, achFeeToTenant: owner.ach_fee_to_tenant, tenantEmail: (tenant?.email as string | null) ?? null };
 }

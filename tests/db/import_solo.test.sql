@@ -68,14 +68,19 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000505a', true);
 select pg_temp.expect_error($$update public.entities set stripe_account_id = 'acct_evil' where id = '00000000-0000-0000-0000-00000000502a'$$, 'payout setup only');
 select pg_temp.expect_error($$update public.entities set stripe_payouts_ready = false where id = '00000000-0000-0000-0000-00000000502a'$$, 'payout setup only');
-select pg_temp.expect_error($$update public.tenants set stripe_customer_id = 'cus_evil' where id = '00000000-0000-0000-0000-00000000506a'$$, 'payment setup only');
+-- The owner may choose who pays the bank fee.
+update public.entities set ach_fee_to_tenant = true where id = '00000000-0000-0000-0000-00000000502a';
+-- Disputes are written by webhooks only.
+select pg_temp.expect_error($$insert into public.rent_disputes (workspace_id, payment_id, stripe_dispute_id, amount_cents, status)
+  values ('00000000-0000-0000-0000-00000000501a', gen_random_uuid(), 'dp_evil', 100, 'lost')$$, 'permission denied');
 insert into public.entities (id, workspace_id, name, entity_type, stripe_account_id, stripe_payouts_ready)
   values ('00000000-0000-0000-0000-00000000502f', '00000000-0000-0000-0000-00000000501a', 'Sneaky LLC', 'llc', 'acct_evil', true);
 reset role;
 do $$ begin
   if (select stripe_account_id from public.entities where id = '00000000-0000-0000-0000-00000000502a') <> 'acct_stripe_ok'
      or (select stripe_account_id from public.entities where id = '00000000-0000-0000-0000-00000000502f') is not null
-     or (select stripe_payouts_ready from public.entities where id = '00000000-0000-0000-0000-00000000502f') then
+     or (select stripe_payouts_ready from public.entities where id = '00000000-0000-0000-0000-00000000502f')
+     or not (select ach_fee_to_tenant from public.entities where id = '00000000-0000-0000-0000-00000000502a') then
     raise exception 'FAILED stripe connect guards';
   end if;
 end $$;

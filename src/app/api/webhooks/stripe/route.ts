@@ -14,8 +14,9 @@ const STATUS: Record<string, string> = {
 
 /**
  * Stripe events: rent payments (bank and card), paid screenings, owner
- * subscriptions, and owners' connected accounts. Connected-account events
- * (account.updated) come from a separate Connect endpoint in Stripe with its
+ * subscriptions, owners' connected accounts and rent disputes. Rent is charged
+ * on owners' connected accounts, so its events (checkout, account.updated,
+ * charge.dispute.*) come from a separate Connect endpoint in Stripe with its
  * own secret, STRIPE_CONNECT_WEBHOOK_SECRET, pointed at this same URL.
  */
 export async function POST(request: NextRequest) {
@@ -25,7 +26,7 @@ export async function POST(request: NextRequest) {
   if (!secrets.some((secret) => verifyStripeSignature(payload, sig, secret))) {
     return NextResponse.json({ error: "Bad signature" }, { status: 400 });
   }
-  const event = JSON.parse(payload) as { type: string; data: { object: Obj } };
+  const event = JSON.parse(payload) as { type: string; account?: string; data: { object: Obj } };
   const obj = event.data.object;
   const db = createAdminClient();
 
@@ -80,6 +81,13 @@ export async function POST(request: NextRequest) {
       await db.from("entities").update({ stripe_payouts_ready: connectAccountReady(account) }).eq("stripe_account_id", account.id);
       break;
     }
+    case "charge.dispute.created":
+    case "charge.dispute.updated":
+    case "charge.dispute.closed": {
+      const err = await recordDispute(db, obj, event.account ?? null);
+      if (err) return NextResponse.json({ error: err }, { status: 500 });
+      break;
+    }
     case "customer.subscription.updated":
     case "customer.subscription.deleted": {
       const items = (obj.items as { data?: { current_period_end?: number }[] } | undefined)?.data ?? [];
@@ -102,5 +110,66 @@ async function settleRent(db: ReturnType<typeof createAdminClient>, paymentId: s
   const { error } = await db.rpc("settle_payment", { p_payment_id: paymentId, p_provider_ref: ref });
   if (error) return error.message;
   if (before?.status !== "succeeded") await sendPaymentReceipt(db, paymentId);
+  return null;
+}
+
+/**
+ * A dispute or late bank return on a rent payment. The money comes out of the
+ * owner's Stripe balance; we record it, tell the owner, and if the dispute is
+ * lost, reverse the payment so the tenant's balance shows it as unpaid again.
+ */
+async function recordDispute(db: ReturnType<typeof createAdminClient>, d: Obj, account: string | null): Promise<string | null> {
+  const intent = typeof d.payment_intent === "string" ? d.payment_intent : null;
+  if (!intent) return null;
+  const { data: payment } = await db.from("payments").select("id, workspace_id, status")
+    .eq("provider", "stripe").eq("provider_ref", intent).maybeSingle();
+  if (!payment) return null; // not a rent payment of ours
+  const { data: owner } = account
+    ? await db.from("entities").select("id").eq("stripe_account_id", account).maybeSingle()
+    : { data: null };
+  const status = String(d.status ?? "needs_response");
+  const due = (d.evidence_details as { due_by?: number | null } | undefined)?.due_by;
+  const { error } = await db.from("rent_disputes").upsert({
+    workspace_id: payment.workspace_id,
+    payment_id: payment.id,
+    entity_id: owner?.id ?? null,
+    stripe_dispute_id: d.id,
+    amount_cents: Number(d.amount ?? 0),
+    reason: d.reason ? String(d.reason) : null,
+    status,
+    evidence_due_by: due ? new Date(due * 1000).toISOString() : null,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: "stripe_dispute_id" });
+  if (error) return error.message;
+
+  if (status === "lost" && payment.status === "succeeded") {
+    const { error: failError } = await db.rpc("fail_payment", {
+      p_payment_id: payment.id, p_reason: "The tenant's bank disputed or returned this payment", p_status: "returned",
+    });
+    if (failError) return failError.message;
+  }
+
+  // Tell the account owners once per dispute status.
+  const { data: members } = await db.from("workspace_members").select("user_id")
+    .eq("workspace_id", payment.workspace_id).eq("role", "owner");
+  const amount = `$${(Number(d.amount ?? 0) / 100).toFixed(2)}`;
+  const title = status === "lost" ? `A ${amount} rent payment was returned`
+    : status === "won" ? `You won the dispute on a ${amount} rent payment`
+    : `A tenant's bank disputed a ${amount} rent payment`;
+  const body = status === "lost"
+    ? "The amount came out of your Stripe balance and is back on the tenant's balance."
+    : status === "won" ? "The money is back in your Stripe balance."
+    : "Review it and respond in your Stripe dashboard before the deadline.";
+  if (members?.length) {
+    await db.from("notifications").upsert(members.map((m) => ({
+      workspace_id: payment.workspace_id,
+      user_id: m.user_id,
+      kind: "rent_dispute",
+      title,
+      body,
+      link: "/app/disputes",
+      dedupe_key: `dispute:${d.id}:${status}`,
+    })), { onConflict: "user_id,dedupe_key", ignoreDuplicates: true });
+  }
   return null;
 }

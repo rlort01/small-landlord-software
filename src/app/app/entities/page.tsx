@@ -1,4 +1,4 @@
-import { checkPayoutSetup, startPayoutSetup } from "@/lib/actions/payouts";
+import { checkPayoutSetup, openStripeDashboard, setAchFeePayer, startPayoutSetup } from "@/lib/actions/payouts";
 import { providerStatus } from "@/lib/payments";
 import { Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
@@ -38,7 +38,7 @@ async function EntityList() {
   const { supabase } = await requireWorkspace();
   const { data, error } = await supabase
     .from("entities")
-    .select("id, name, entity_type, archived_at, stripe_account_id, stripe_payouts_ready, properties(count)")
+    .select("id, name, entity_type, archived_at, stripe_account_id, stripe_payouts_ready, ach_fee_to_tenant, properties(count)")
     .is("properties.archived_at", null)
     .order("name");
   if (error) throw new Error(error.message);
@@ -55,7 +55,23 @@ async function EntityList() {
             <Td>{(e.properties as unknown as { count: number }[])[0]?.count ?? 0}</Td>
             {payoutsOn && (
               <Td>
-                {e.stripe_payouts_ready ? <Badge tone="green">Bank payouts on</Badge> : (
+                {e.stripe_payouts_ready ? (
+                  <div className="space-y-2">
+                    <Badge tone="green">Payouts on</Badge>
+                    <ActionForm action={setAchFeePayer} submitLabel="Save" className="flex items-end gap-2">
+                      <input type="hidden" name="entity_id" value={e.id} />
+                      <Field label="Bank fee (0.8%, max $5) paid by">
+                        <Select name="payer" defaultValue={e.ach_fee_to_tenant ? "tenant" : "owner"}>
+                          <option value="owner">This owner</option>
+                          <option value="tenant">The tenant (added at checkout)</option>
+                        </Select>
+                      </Field>
+                    </ActionForm>
+                    <ActionForm action={openStripeDashboard} submitLabel="Open Stripe dashboard" className="space-y-1">
+                      <input type="hidden" name="entity_id" value={e.id} />
+                    </ActionForm>
+                  </div>
+                ) : (
                   <div className="flex flex-wrap gap-2">
                     <ActionForm action={startPayoutSetup} submitLabel={e.stripe_account_id ? "Continue setup" : "Set up payouts"} className="space-y-1">
                       <input type="hidden" name="entity_id" value={e.id} />
@@ -76,7 +92,10 @@ async function EntityList() {
       {payoutsOn && (
         <p className="mt-3 text-xs text-zinc-500">
           Rent payouts: our payment partner Stripe verifies each owner and the bank account rent is paid into. Tenants&apos;
-          bank and card payments go to that owner&apos;s Stripe account and out to your bank; we never hold the money.
+          bank and card payments are charged on that owner&apos;s own Stripe account and paid out to your bank; we never
+          hold the money. Each owner pays Stripe&apos;s processing fees and is responsible for refunds, bank returns and
+          disputes, which come out of their Stripe balance. Respond to disputes in the Stripe dashboard; you&apos;ll see them
+          under <a href="/app/disputes" className="underline">Disputes</a>.
         </p>
       )}
       <p className="mt-3 text-xs text-zinc-500">

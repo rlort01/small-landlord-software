@@ -11,7 +11,7 @@ function encode(params: Params): string {
 }
 
 export async function stripe<T = Record<string, unknown>>(
-  path: string, params: Params = {}, method: "GET" | "POST" = "POST", opts: { idempotencyKey?: string } = {},
+  path: string, params: Params = {}, method: "GET" | "POST" = "POST", opts: { idempotencyKey?: string; account?: string; version?: string } = {},
 ): Promise<T> {
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) throw new Error("Stripe is not set up yet");
@@ -25,6 +25,9 @@ export async function stripe<T = Record<string, unknown>>(
       Authorization: `Bearer ${key}`,
       "Content-Type": "application/x-www-form-urlencoded",
       ...(opts.idempotencyKey ? { "Idempotency-Key": opts.idempotencyKey } : {}),
+      // Act as an owner's connected account (direct charges).
+      ...(opts.account ? { "Stripe-Account": opts.account } : {}),
+      ...(opts.version ? { "Stripe-Version": opts.version } : {}),
     },
     body: method === "POST" ? encode(params) : undefined,
   });

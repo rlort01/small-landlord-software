@@ -30,9 +30,18 @@ export function providerFor(method: PaymentMethod, status: ProviderStatus): "san
   return "sandbox";
 }
 
-/** What the tenant is charged in total for a payment. */
-export function totalCharged(amountCents: number, method: PaymentMethod): { fee: number; total: number } {
-  const fee = method === "card" ? cardFeeCents(amountCents) : 0;
+/** Stripe's bank (ACH) fee: 0.8%, at most $5, rounded up to the cent. The owner pays it unless they pass it on. */
+export function achFeeCents(amountCents: number): number {
+  return Math.min(Math.ceil((amountCents * 8) / 1000), 500);
+}
+
+/**
+ * What the tenant is charged in total for a payment. Cards always add the
+ * card fee; bank payments add Stripe's bank fee only if the owner chose to
+ * pass it on to tenants.
+ */
+export function totalCharged(amountCents: number, method: PaymentMethod, opts: { achFeeToTenant?: boolean } = {}): { fee: number; total: number } {
+  const fee = method === "card" ? cardFeeCents(amountCents) : opts.achFeeToTenant ? achFeeCents(amountCents) : 0;
   return { fee, total: amountCents + fee };
 }
 

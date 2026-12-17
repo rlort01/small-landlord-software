@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireWorkspace } from "@/lib/auth";
 import { type ActionState, FormError, handle, uuid } from "@/lib/forms";
 import { appUrl } from "@/lib/integrations/email";
-import { connectAccountReady, createOwnerAccount, getAccount, onboardingLink } from "@/lib/integrations/stripe-connect";
+import { connectAccountReady, createOwnerAccount, dashboardLink, getAccount, onboardingLink } from "@/lib/integrations/stripe-connect";
 import { providerStatus } from "@/lib/payments";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -43,6 +43,29 @@ export async function startPayoutSetup(_prev: ActionState, form: FormData): Prom
     }
     const back = `${appUrl()}/app/entities?payouts=${entity.id}`;
     redirect(await onboardingLink(accountId, back, back));
+  });
+}
+
+/** Signs the owner in to their Stripe Express dashboard: payouts, refunds and dispute responses. */
+export async function openStripeDashboard(_prev: ActionState, form: FormData): Promise<ActionState> {
+  return handle(async () => {
+    requireConnect();
+    const entity = await ownerEntity(uuid(form, "entity_id", { required: true })!);
+    if (!entity.stripe_account_id) throw new FormError("Set up payouts first.");
+    redirect(await dashboardLink(entity.stripe_account_id));
+  });
+}
+
+/** Whether the owner pays Stripe's bank fee or passes it on to tenants at checkout. */
+export async function setAchFeePayer(_prev: ActionState, form: FormData): Promise<ActionState> {
+  return handle(async () => {
+    const entity = await ownerEntity(uuid(form, "entity_id", { required: true })!);
+    const toTenant = form.get("payer") === "tenant";
+    const { supabase } = await requireWorkspace();
+    const { error } = await supabase.from("entities").update({ ach_fee_to_tenant: toTenant }).eq("id", entity.id);
+    if (error) throw error;
+    revalidatePath("/app/entities");
+    return { ok: toTenant ? "Tenants will see the bank fee added at checkout." : "This owner pays the bank fee." };
   });
 }
 
