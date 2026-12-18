@@ -1,6 +1,6 @@
 import type { Plan } from "./plans";
 import "server-only";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
 /** The signed-in user, or a redirect to /login. */
@@ -80,4 +80,12 @@ export async function requireTenant() {
   const sorted = ((leases ?? []) as TenantLease[]).sort((a, b) =>
     (a.status === "active" ? 0 : 1) - (b.status === "active" ? 0 : 1) || b.start_date.localeCompare(a.start_date));
   return { supabase, user, tenants, leases: sorted };
+}
+
+/** A SkipPM staff member (listed in public.app_staff), or a 404 for anyone else. */
+export async function requireStaff() {
+  const { supabase, user } = await requireUser();
+  const { data: staff } = await supabase.rpc("is_staff");
+  if (staff !== true) notFound();
+  return { supabase, user };
 }

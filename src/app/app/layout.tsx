@@ -44,6 +44,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           </nav>
           <div className="ml-auto flex items-center gap-3 text-sm text-zinc-500">
             <FeedbackLink />
+            <Suspense><StaffLink /></Suspense>
             <Link href="/guide" className="hover:text-zinc-900 dark:hover:text-white">Guide</Link>
             <Suspense><Bell /></Suspense>
             <Suspense><WorkspaceName /></Suspense>
@@ -71,6 +72,19 @@ async function Bell() {
     <Link href="/app/notifications" className="relative hover:text-zinc-900 dark:hover:text-white" aria-label={`Notifications${count ? `, ${count} unread` : ""}`}>
       Notifications
       {!!count && <span className="ml-1 rounded-full bg-brand-700 px-1.5 py-0.5 text-xs font-medium text-white">{count}</span>}
+    </Link>
+  );
+}
+
+/** Shown only to SkipPM staff: the bug and feature-request review queue. */
+async function StaffLink() {
+  const { supabase } = await requireWorkspace();
+  const { data: staff } = await supabase.rpc("is_staff");
+  if (staff !== true) return null;
+  const { count } = await supabase.from("feedback").select("id", { count: "exact", head: true }).in("status", ["new", "triaged"]);
+  return (
+    <Link href="/admin/feedback" className="hover:text-zinc-900 dark:hover:text-white">
+      Review feedback{!!count && <span className="ml-1 rounded-full bg-coral-500 px-1.5 py-0.5 text-xs font-semibold text-brand-900">{count}</span>}
     </Link>
   );
 }

@@ -31,7 +31,7 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   // Note "/apply" (public rental applications) also starts with "/app", so match whole segments.
   const under = (prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
-  if (!user && (under("/app") || under("/onboarding") || (under("/portal") && path !== "/portal/no-access"))) {
+  if (!user && (under("/app") || under("/admin") || under("/onboarding") || (under("/portal") && path !== "/portal/no-access"))) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.searchParams.set("next", path);
