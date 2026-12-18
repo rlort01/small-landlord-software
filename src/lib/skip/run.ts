@@ -109,3 +109,28 @@ export async function draftText(system: string, prompt: string, maxTokens = 1200
   if (response.stop_reason === "refusal") throw new SkipUnavailable("Skip couldn't write that one.");
   return response.content.filter((b) => b.type === "text").map((b) => b.text).join("").trim();
 }
+
+/**
+ * One forced tool call, for structured output (e.g. triaging feedback). Returns the
+ * tool's input object unvalidated: callers must check its shape themselves.
+ */
+export async function structuredCall(opts: {
+  system: string;
+  prompt: string;
+  tool: { name: string; description: string; input_schema: Anthropic.Beta.BetaTool.InputSchema };
+  maxTokens?: number;
+}): Promise<unknown> {
+  const route = await skipRoute();
+  const response = await route.client.beta.messages.create({
+    model: route.kind === "anthropic" ? SKIP_MODEL : SKIP_GATEWAY_MODEL,
+    max_tokens: opts.maxTokens ?? 2000,
+    system: opts.system,
+    tools: [opts.tool],
+    tool_choice: { type: "tool", name: opts.tool.name },
+    messages: [{ role: "user", content: opts.prompt }],
+  });
+  if (response.stop_reason === "refusal") throw new SkipUnavailable("The model declined this one.");
+  const call = response.content.find((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use" && b.name === opts.tool.name);
+  if (!call) throw new SkipUnavailable("No structured answer came back.");
+  return call.input;
+}
