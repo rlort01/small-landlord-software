@@ -77,3 +77,5 @@ npm run lint
 ```
 
 `test:db` needs a local Postgres reachable through the usual `PG*` environment variables.
+
+Operations, recovery and running without Claude: see [RUNBOOK.md](RUNBOOK.md).
