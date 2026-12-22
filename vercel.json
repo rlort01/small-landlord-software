@@ -11,6 +11,10 @@
     {
       "path": "/api/cron/feedback",
       "schedule": "0 13 * * *"
+    },
+    {
+      "path": "/api/cron/texts",
+      "schedule": "0 19 * * *"
     }
   ]
 }

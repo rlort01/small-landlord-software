@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { RemoveButton } from "@/components/archive-controls";
+import { undoEntry } from "@/lib/actions/corrections";
+import { undoBlockedReason } from "@/lib/ledger/undo";
 import { Card, EmptyState, PageHeader, Table, Td } from "@/components/ui";
 import { money, shortDate } from "@/lib/format";
 import { accountingContext, withEntity } from "../context";
@@ -34,12 +37,12 @@ async function Register({ searchParams }: { searchParams: PageProps<"/app/accoun
   const account = ctx.accounts.find((a) => a.gl_account_id === accountId);
 
   let q = ctx.supabase.from("ledger_lines")
-    .select("id, entry_date, source_type, description, gl_account_id, account_code, account_name, debit_cents, credit_cents, property_id, lease_id")
+    .select("id, journal_entry_id, is_reversed, idempotency_key, entry_date, source_type, description, gl_account_id, account_code, account_name, debit_cents, credit_cents, property_id, lease_id")
     .eq("entity_id", ctx.entity.id);
   if (accountId) q = q.eq("gl_account_id", accountId);
   if (propertyId) q = q.eq("property_id", propertyId);
   if (vendorId) q = q.eq("vendor_id", vendorId);
-  const { data, error } = await q.order("entry_date", { ascending: false }).order("created_at", { ascending: false }).limit(500);
+  const { data, error } = await q.order("entry_date", { ascending: false }).order("created_at", { ascending: false }).order("journal_entry_id").limit(500);
   if (error) throw new Error(error.message);
   const props = new Map(ctx.properties.map((p) => [p.id, p.name]));
   const filtered = Boolean(accountId || propertyId || vendorId);
@@ -51,9 +54,9 @@ async function Register({ searchParams }: { searchParams: PageProps<"/app/accoun
         {filtered && (
           <p className="mb-3 text-sm"><Link className="text-brand-700 hover:underline" href={withEntity("/app/accounting/transactions", ctx.entity.id)}>Clear filter</Link></p>
         )}
-        <Table head={["Date", "Type", "Description", "Account", "Property", "Debit", "Credit"]}
+        <Table head={["Date", "Type", "Description", "Account", "Property", "Debit", "Credit", ""]}
           empty={!data?.length && <EmptyState>No transactions yet.</EmptyState>}>
-          {(data ?? []).map((l) => (
+          {(data ?? []).map((l, i) => (
             <tr key={l.id}>
               <Td>{shortDate(l.entry_date)}</Td>
               <Td className="text-zinc-500">{SOURCE_LABELS[l.source_type] ?? l.source_type}</Td>
@@ -62,6 +65,10 @@ async function Register({ searchParams }: { searchParams: PageProps<"/app/accoun
               <Td>{l.property_id ? <Link className="hover:underline" href={`/app/properties/${l.property_id}`}>{props.get(l.property_id) ?? "Property"}</Link> : ""}</Td>
               <Td className="tabular-nums">{l.debit_cents ? money(l.debit_cents) : ""}</Td>
               <Td className="tabular-nums">{l.credit_cents ? money(l.credit_cents) : ""}</Td>
+              <Td>{l.is_reversed ? <span className="text-xs text-zinc-500">Undone</span>
+                // One button per entry, on its first line.
+                : data[i - 1]?.journal_entry_id !== l.journal_entry_id && !undoBlockedReason(l)
+                  && <RemoveButton action={undoEntry} id={l.journal_entry_id} label="this entry" verb="Undo" />}</Td>
             </tr>
           ))}
         </Table>

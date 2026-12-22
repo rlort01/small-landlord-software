@@ -20,7 +20,7 @@ export async function buildNotice(id: string): Promise<{ text: string; required:
     applicantName: `${a.first_name} ${a.last_name}`,
     ownerName: workspace.name,
     propertyLine: `${p.address_line1}${u ? `, unit ${u.label}` : ""}, ${p.city}, ${p.state}`,
-    date: todayIso(),
+    date: todayIso(workspace.time_zone),
     kind: a.status === "denied" ? "denied" : "conditional",
     reasons: (a.denial_reasons ?? []).filter(isDenialReason).map((r: keyof typeof DENIAL_REASONS) => DENIAL_REASONS[r]),
     conditions: a.conditions,

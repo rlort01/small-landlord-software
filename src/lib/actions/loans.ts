@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireWorkspace } from "@/lib/auth";
+import { requireWriter } from "@/lib/auth";
 import { type ActionState, FormError, dollars, handle, integer, isoDate, requiredText, text, uuid } from "@/lib/forms";
 import { account } from "@/lib/ledger/accounts-db";
 import { postEntry, reverseEntry } from "@/lib/ledger/post";
@@ -13,7 +13,7 @@ const ESCROW_ACCOUNTS = ["property_taxes", "insurance", "other_expenses"] as con
 
 export async function saveLoan(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const id = uuid(form, "id");
     const rateRaw = text(form, "annual_rate", { required: true, max: 10 })!.replace("%", "");
     const rate = Number(rateRaw);
@@ -43,7 +43,7 @@ export async function saveLoan(_prev: ActionState, form: FormData): Promise<Acti
 
 export async function archiveLoan(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const { error } = await supabase.from("property_loans").update({ archived_at: new Date().toISOString() }).eq("id", uuid(form, "id", { required: true })!);
     if (error) throw error;
     revalidatePath("/app/loans");
@@ -57,7 +57,7 @@ export async function archiveLoan(_prev: ActionState, form: FormData): Promise<A
  */
 export async function recordLoanPayment(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const loanId = uuid(form, "loan_id", { required: true })!;
     const { data: loan } = await supabase.from("property_loans")
       .select("id, lender, original_principal_cents, annual_rate, term_months, first_payment_date, payment_cents, escrow_cents, property_id, properties(entity_id, name), loan_payments(payment_number)")
@@ -71,7 +71,7 @@ export async function recordLoanPayment(_prev: ActionState, form: FormData): Pro
     }).find((r) => r.number === n);
     if (!row) throw new FormError("This loan is paid off.");
     const p = loan.properties as unknown as { entity_id: string; name: string };
-    const paidOn = isoDate(form, "paid_on") ?? todayIso();
+    const paidOn = isoDate(form, "paid_on") ?? todayIso(workspace.time_zone);
     const bankId = await account(supabase, p.entity_id, uuid(form, "bank_account_id", { required: true })!, "bank");
     const escrow = form.get("include_escrow") === "on" ? Number(loan.escrow_cents) : 0;
     const escrowKey = (ESCROW_ACCOUNTS as readonly string[]).includes(String(form.get("escrow_account"))) ? String(form.get("escrow_account")) : "property_taxes";
@@ -109,13 +109,13 @@ export async function recordLoanPayment(_prev: ActionState, form: FormData): Pro
 
 export async function undoLoanPayment(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     const { data: pay } = await supabase.from("loan_payments").select("id, loan_id, payment_number, journal_entry_id").eq("id", id).maybeSingle();
     if (!pay) throw new FormError("Payment not found");
     const { data: later } = await supabase.from("loan_payments").select("id").eq("loan_id", pay.loan_id).gt("payment_number", pay.payment_number).limit(1);
     if (later?.length) throw new FormError("Undo the most recent payment first.");
-    if (pay.journal_entry_id) await reverseEntry(supabase, pay.journal_entry_id, todayIso(), `Undo loan payment #${pay.payment_number}`);
+    if (pay.journal_entry_id) await reverseEntry(supabase, pay.journal_entry_id, todayIso(workspace.time_zone), `Undo loan payment #${pay.payment_number}`);
     const { error } = await supabase.from("loan_payments").delete().eq("id", id);
     if (error) throw error;
     revalidatePath("/app/loans");

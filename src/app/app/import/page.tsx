@@ -17,9 +17,9 @@ export default function ImportPage() {
 }
 
 async function Wizard() {
-  const { supabase } = await requireWorkspace();
+  const { supabase, workspace } = await requireWorkspace();
   const { data } = await supabase.from("entities").select("id, name").is("archived_at", null).order("name");
-  const today = todayIso();
+  const today = todayIso(workspace.time_zone);
   const [y, m] = today.split("-").map(Number);
   const months = [0, 1].map((add) => {
     const d = new Date(Date.UTC(y, m - 1 + add, 1));

@@ -10,7 +10,7 @@ import {
   receivePayment,
   recordExpense,
   settleDepositAtMoveOut,
-  settlePayout,
+  payoutEntry,
   validateEntry,
 } from "./posting";
 
@@ -62,10 +62,18 @@ describe("posting rules", () => {
     expect(net(e, "cash_operating")).toBe(1000);
   });
 
-  it("payout moves money from in-transit to cash", () => {
-    const e = settlePayout("E1", "2026-01-05", 149500, "po_1");
+  it("payout moves rent from transit to the bank and books Stripe's cut as a fee", () => {
+    const e = payoutEntry({ entityId: "E1", date: "2026-01-05", payoutId: "po_1", payoutCents: 149500, rentCents: 150000 });
     expect(net(e, "cash_operating")).toBe(149500);
-    expect(net(e, "payments_in_transit")).toBe(-149500);
+    expect(net(e, "payments_in_transit")).toBe(-150000);
+    expect(net(e, "payment_processing_fees")).toBe(500);
+    expect(e.idempotencyKey).toBe("payout:po_1");
+  });
+  it("payout that takes money back, for a returned payment, posts the other way", () => {
+    const e = payoutEntry({ entityId: "E1", date: "2026-01-05", payoutId: "po_2", payoutCents: -150400, rentCents: -150000 });
+    expect(net(e, "cash_operating")).toBe(-150400);
+    expect(net(e, "payments_in_transit")).toBe(150000);
+    expect(net(e, "payment_processing_fees")).toBe(400);
   });
 
   it("expense tags property and vendor", () => {
@@ -87,7 +95,7 @@ describe("posting rules", () => {
 
 describe("settleDepositAtMoveOut", () => {
   it("applies to balance, then damages, refunds the rest", () => {
-    const r = settleDepositAtMoveOut({ lease, date: "2026-12-31", depositHeldCents: 150000, balanceDueCents: 20000, damagesCents: 30000 });
+    const r = settleDepositAtMoveOut({ lease, settlementId: "S1", date: "2026-12-31", depositHeldCents: 150000, balanceDueCents: 20000, damagesCents: 30000 });
     expect(r.refundCents).toBe(100000);
     expect(r.stillOwedCents).toBe(0);
     expect(net(r.entry, "security_deposits_held")).toBe(150000);
@@ -98,10 +106,21 @@ describe("settleDepositAtMoveOut", () => {
   });
 
   it("reports what is still owed when the deposit runs out", () => {
-    const r = settleDepositAtMoveOut({ lease, date: "2026-12-31", depositHeldCents: 100000, balanceDueCents: 80000, damagesCents: 50000 });
+    const r = settleDepositAtMoveOut({ lease, settlementId: "S1", date: "2026-12-31", depositHeldCents: 100000, balanceDueCents: 80000, damagesCents: 50000 });
     expect(r.refundCents).toBe(0);
     expect(r.stillOwedCents).toBe(30000);
     expect(r.entry.sourceType).toBe("deposit_applied");
+    // The uncovered damages are charged, so the tenant's ledger shows all of what they owe.
+    expect(net(r.extraCharge!, "accounts_receivable")).toBe(30000);
+    expect(net(r.entry, "accounts_receivable")).toBe(-80000);
+  });
+
+  it("adds a tenant's credit to the refund, from the chosen account", () => {
+    const r = settleDepositAtMoveOut({ lease, settlementId: "S1", date: "2026-12-31", depositHeldCents: 100000, balanceDueCents: -25000, damagesCents: 10000, refundFrom: "bank-2" });
+    expect(r.refundCents).toBe(115000);
+    expect(net(r.entry, "accounts_receivable")).toBe(25000);
+    expect(net(r.entry, "bank-2")).toBe(-115000);
+    expect(r.extraCharge).toBeNull();
   });
 });
 

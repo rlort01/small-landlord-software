@@ -53,7 +53,7 @@ export default function DisputesPage() {
 }
 
 async function DisputeList() {
-  const { supabase } = await requireWorkspace();
+  const { supabase, workspace } = await requireWorkspace();
   const { data, error } = await supabase
     .from("rent_disputes")
     .select("id, entity_id, amount_cents, reason, status, evidence_due_by, created_at, entities(name), payments(method, tenants(first_name, last_name))")
@@ -70,7 +70,7 @@ async function DisputeList() {
         const open = d.status === "needs_response" || d.status === "warning_needs_response";
         return (
           <tr key={d.id}>
-            <Td>{shortDate(d.created_at)}</Td>
+            <Td>{shortDate(d.created_at, workspace.time_zone)}</Td>
             <Td>{owner?.name ?? "—"}</Td>
             <Td>{payment?.tenants ? `${payment.tenants.first_name} ${payment.tenants.last_name}` : "—"}</Td>
             <Td>${(Number(d.amount_cents) / 100).toFixed(2)}{payment?.method === "ach" ? " (bank)" : ""}</Td>

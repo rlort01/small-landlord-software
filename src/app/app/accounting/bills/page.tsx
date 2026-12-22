@@ -25,7 +25,7 @@ async function Bills({ searchParams }: { searchParams: PageProps<"/app/accountin
   const ctx = await accountingContext(entityParam);
   if (!ctx.entity) return <NoEntity />;
   await io();
-  const today = todayIso();
+  const today = todayIso(ctx.workspace.time_zone);
   const { data, error } = await ctx.supabase.from("bills")
     .select("id, payee, vendor_id, bill_date, due_date, amount_cents, status, paid_on, memo, property_id, expense_account_id")
     .eq("entity_id", ctx.entity.id)

@@ -114,7 +114,7 @@ async function Listing({ params }: { params: PageProps<"/app/listings/[id]">["pa
                     <li key={lead.id} className="space-y-2 py-4">
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
                         <p className="font-medium">{lead.name}{lead.source === "zillow" && <span className="ml-1 rounded bg-sky-50 px-1.5 py-0.5 text-xs font-medium text-sky-800">Zillow</span>} <span className="text-sm font-normal text-zinc-500">· <a className="hover:underline" href={`mailto:${lead.email}`}>{lead.email}</a>{lead.phone ? ` · ${lead.phone}` : ""}</span></p>
-                        <span className="text-xs text-zinc-500">{shortDate(lead.created_at)}</span>
+                        <span className="text-xs text-zinc-500">{shortDate(lead.created_at, workspace.time_zone)}</span>
                       </div>
                       {slot && <p className="text-sm">Showing: {showingTime(slot.starts_at, tz)} · <Badge tone={lead.showing_status === "booked" ? "green" : "zinc"}>{SHOWING_STATUS_LABEL[lead.showing_status]}</Badge></p>}
                       {lead.desired_move_in && <p className="text-sm text-zinc-600">Move-in: {shortDate(lead.desired_move_in)}</p>}

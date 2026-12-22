@@ -20,6 +20,7 @@ export default function PrivacyPage() {
         <li><strong>Property records you add:</strong> properties, units, leases, rent ledgers, bills, vendors, maintenance requests, documents and photos.</li>
         <li><strong>Tenant and applicant information</strong> that owners add or that applicants submit: contact details, rental and job history, income, references, uploaded documents, and only the last 4 digits of a Social Security number. We never store full Social Security numbers.</li>
         <li><strong>Usage and device information:</strong> pages visited, errors, IP address, browser type, and the date and time of actions such as consents and e-signatures.</li>
+        <li><strong>Your mobile number</strong>, if you ask for text messages, and when you agreed. We don&apos;t share it for anyone&apos;s marketing.</li>
         <li><strong>Messages to Skip</strong>, our AI assistant, and the answers it gives.</li>
         <li><strong>Feedback</strong> you send us.</li>
       </List>
@@ -36,8 +37,8 @@ export default function PrivacyPage() {
       <H2>Who we share it with</H2>
       <p>We use trusted service providers who process information only to provide their service to us:</p>
       <List>
-        <li>Supabase (database, file storage and login) and Vercel (hosting).</li>
-        <li>Resend (email delivery).</li>
+        <li>Supabase (database, file storage and login) and Vercel (hosting and anonymous page-view statistics).</li>
+        <li>Resend (email delivery), and Twilio (text messages, only for people who turn them on).</li>
         <li>Anthropic (to answer questions asked of Skip; Skip only sees records the signed-in person can already see).</li>
         <li>Stripe and a bank-transfer provider for payments, and TransUnion for screening, once those go live.</li>
       </List>

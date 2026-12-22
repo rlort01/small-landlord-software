@@ -10,7 +10,7 @@ export const GUIDE_STEPS: { title: string; body: string; tip?: string }[] = [
   },
   {
     title: "Set up your workspace",
-    body: "Name your business and add your first owner or LLC. You can add more LLCs later under Owners & LLCs.",
+    body: "Name your business and add your first owner or LLC. If you're not in Eastern time, pick your time zone under Settings. You can add more LLCs later under Owners & LLCs.",
   },
   {
     title: "Add a property and units",
@@ -23,11 +23,11 @@ export const GUIDE_STEPS: { title: string; body: string; tip?: string }[] = [
   },
   {
     title: "Turn the applicant into a tenant and lease",
-    body: "From an approved application choose Create tenant and lease. Finish the lease: dates, rent, deposit and late fee. Send it for e-signature to an email you control.",
+    body: "From an approved application choose Create tenant and lease. Finish the lease: dates, rent, deposit and late fee. On the lease page, try adding a monthly charge such as parking. Send it for e-signature to an email you control.",
   },
   {
     title: "Try the resident portal",
-    body: "Invite the tenant to the portal from their tenant page using another email you own. Sign in as the tenant, make a test payment and submit a maintenance request with a photo.",
+    body: "Invite the tenant to the portal from their tenant page using another email you own. Sign in as the tenant, make a test payment, turn on autopay and submit a maintenance request with a photo.",
   },
   {
     title: "Handle maintenance and bills",

@@ -30,9 +30,9 @@ export default function VendorsPage({ searchParams }: PageProps<"/app/vendors">)
 
 async function VendorList({ searchParams }: { searchParams: PageProps<"/app/vendors">["searchParams"] }) {
   const sp = await searchParams;
-  const { supabase } = await requireWorkspace();
+  const { supabase, workspace } = await requireWorkspace();
   await io();
-  const year = typeof sp.year === "string" && /^\d{4}$/.test(sp.year) ? Number(sp.year) : Number(todayIso().slice(0, 4));
+  const year = typeof sp.year === "string" && /^\d{4}$/.test(sp.year) ? Number(sp.year) : Number(todayIso(workspace.time_zone).slice(0, 4));
   const filter = sp.filter === "1099" ? "1099" : sp.filter === "missing_w9" ? "missing_w9" : "all";
   const threshold = necThresholdCents(year);
 

@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
 import { requireWorkspace } from "@/lib/auth";
-import { BUSINESS_TIME_ZONE } from "@/lib/format";
 
 export default function MessagesPage() {
   return (
@@ -14,7 +13,7 @@ export default function MessagesPage() {
 }
 
 async function Inbox() {
-  const { supabase } = await requireWorkspace();
+  const { supabase, workspace } = await requireWorkspace();
   const { data } = await supabase.from("messages")
     .select("tenant_id, sender, body, created_at, read_at, tenants(first_name, last_name)")
     .order("created_at", { ascending: false }).limit(1000);
@@ -35,7 +34,7 @@ async function Inbox() {
               <p className="font-medium">{t.name} {t.unread > 0 && <Badge tone="amber">{t.unread} new</Badge>}</p>
               <p className="truncate text-sm text-zinc-600">{t.from === "owner" ? "You: " : ""}{t.last}</p>
             </div>
-            <span className="shrink-0 text-xs text-zinc-500">{new Date(t.at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: BUSINESS_TIME_ZONE })}</span>
+            <span className="shrink-0 text-xs text-zinc-500">{new Date(t.at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: workspace.time_zone })}</span>
           </Link>
         </li>
       ))}

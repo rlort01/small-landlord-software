@@ -27,19 +27,21 @@ async function Reports({ searchParams }: { searchParams: PageProps<"/app/account
   const ctx = await accountingContext(sp.entity);
   if (!ctx.entity) return <NoEntity />;
   await io();
-  const today = todayIso();
+  const today = todayIso(ctx.workspace.time_zone);
   const from = isIsoDate(sp.from) ? sp.from : `${today.slice(0, 4)}-01-01`;
   const to = isIsoDate(sp.to) ? sp.to : today;
   const propertyId = typeof sp.property === "string" && sp.property ? sp.property : null;
   const year = typeof sp.year === "string" && /^\d{4}$/.test(sp.year) ? Number(sp.year) : Number(today.slice(0, 4));
+  const cash = sp.basis === "cash";
   const entityId = ctx.entity.id;
 
   const [pl, sched] = await Promise.all([
     ctx.supabase.rpc("profit_and_loss", { p_entity_id: entityId, p_from: from, p_to: to, p_property_id: propertyId }),
-    ctx.supabase.from("schedule_e_summary").select("property_id, schedule_e_line, account_type, amount_cents")
+    ctx.supabase.from(cash ? "schedule_e_cash" : "schedule_e_summary").select("property_id, schedule_e_line, account_type, amount_cents")
       .eq("entity_id", entityId).eq("tax_year", year),
   ]);
   if (pl.error) throw new Error(pl.error.message);
+  if (sched.error) throw new Error(sched.error.message);
   const rows = (pl.data ?? []) as PlRow[];
   const income = rows.filter((r) => r.account_type === "income");
   const expenses = rows.filter((r) => r.account_type === "expense");
@@ -91,11 +93,22 @@ async function Reports({ searchParams }: { searchParams: PageProps<"/app/account
         </Card>
 
         <Card title={`Schedule E, ${year}`}>
-          <form className="mb-4 flex items-end gap-3">
+          <form className="mb-4 flex flex-wrap items-end gap-3">
             <input type="hidden" name="entity" value={entityId} />
             <Field label="Tax year"><Input name="year" type="number" min={2000} max={2100} defaultValue={year} /></Field>
+            <Field label="Basis">
+              <Select name="basis" defaultValue={cash ? "cash" : "accrual"}>
+                <option value="accrual">Accrual: when rent is charged</option>
+                <option value="cash">Cash: when money moves</option>
+              </Select>
+            </Field>
             <Button type="submit" variant="secondary">Show</Button>
           </form>
+          <p className="mb-3 text-sm text-zinc-500">
+            {cash
+              ? "Rent counts when the tenant pays it and a bill when you pay it. Most small landlords file this way."
+              : "Rent counts when it's charged, even if it hasn't been paid, and a bill when it's entered. This matches the profit and loss above."}
+          </p>
           {columns.length === 0 ? <EmptyState>Nothing recorded for {year} yet.</EmptyState> : (
             <Table head={["Line", ...columns.map((c) => propNames.get(c) ?? (c ? "Archived property" : "Not assigned")), "Total"]}>
               {lines.map((line) => {

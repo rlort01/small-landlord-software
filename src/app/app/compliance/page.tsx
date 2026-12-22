@@ -25,9 +25,9 @@ type LeaseRow = {
 };
 
 async function Rules() {
-  const { supabase } = await requireWorkspace();
+  const { supabase, workspace } = await requireWorkspace();
   await io();
-  const today = todayIso();
+  const today = todayIso(workspace.time_zone);
   const [{ data: props }, { data: leasesData }, { data: balances }] = await Promise.all([
     supabase.from("properties").select("state").is("archived_at", null),
     supabase.from("leases").select(`id, status, rent_cents, deposit_cents, late_fee_type, late_fee_amount, late_fee_grace_days, end_date, move_out_date, deposit_returned_on,

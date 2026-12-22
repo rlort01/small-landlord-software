@@ -1,7 +1,7 @@
 import { io } from "next/cache";
-import { FEATURES } from "@/lib/features";
 import { Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
+import { LeaseFields, StateRulesCheck } from "@/components/lease-fields";
 import { Card, Field, Input, PageHeader, Select } from "@/components/ui";
 import { requireWorkspace } from "@/lib/auth";
 import { createLease } from "@/lib/actions/leases";
@@ -32,12 +32,7 @@ export default function NewLeasePage({ searchParams }: PageProps<"/app/leases/ne
 
           <div className="grid gap-3 sm:grid-cols-2">
             <Suspense><StartDate searchParams={searchParams} /></Suspense>
-            <Field label="End date" hint="Leave blank for month to month."><Input name="end_date" type="date" /></Field>
-            <Field label="Monthly rent"><Input name="rent" required inputMode="decimal" placeholder="1,500" /></Field>
-            <Field label="Rent due day" hint="1 to 28"><Input name="rent_due_day" type="number" min={1} max={28} defaultValue={1} /></Field>
-            <Field label="Security deposit"><Input name="deposit" inputMode="decimal" placeholder="0" /></Field>
-            <Field label="Late fee (flat)" hint="Check your state's limits."><Input name="late_fee" inputMode="decimal" placeholder="0" /></Field>
-            <Field label="Grace period (days)"><Input name="late_fee_grace_days" type="number" min={0} max={31} defaultValue={5} /></Field>
+            <LeaseFields />
           </div>
           <Field label="Where the deposit is held" hint="Bank and account type. Several states require a separate or interest-bearing account.">
             <Input name="deposit_held_at" maxLength={200} placeholder="e.g. Chase savings ••1234 (separate deposit account)" />
@@ -45,15 +40,7 @@ export default function NewLeasePage({ searchParams }: PageProps<"/app/leases/ne
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="prorate_first_month" defaultChecked /> Prorate a partial first month
           </label>
-          <div className="rounded-md bg-brand-50 p-3 text-sm dark:bg-zinc-900">
-            <p className="text-zinc-600 dark:text-zinc-400">
-              We check the deposit and late fee against the property&apos;s state rules{FEATURES.stateRules && <> (<a className="text-brand-700 hover:underline" href="/app/compliance" target="_blank">see the rules</a>)</>}.
-              This is general information, not legal advice.
-            </p>
-            <label className="mt-2 flex items-center gap-2">
-              <input type="checkbox" name="acknowledge_rules" /> I&apos;ve reviewed the state rules and want to save these terms anyway
-            </label>
-          </div>
+          <StateRulesCheck />
         </ActionForm>
       </Card>
     </>
@@ -62,8 +49,9 @@ export default function NewLeasePage({ searchParams }: PageProps<"/app/leases/ne
 
 async function StartDate({ searchParams }: { searchParams: PageProps<"/app/leases/new">["searchParams"] }) {
   await io(); // reads the clock, so render per request
-  const { start } = await searchParams;
-  const value = typeof start === "string" && /^\d{4}-\d{2}-\d{2}$/.test(start) && start > todayIso() ? start : todayIso();
+  const [{ start }, { workspace }] = await Promise.all([searchParams, requireWorkspace()]);
+  const today = todayIso(workspace.time_zone);
+  const value = typeof start === "string" && /^\d{4}-\d{2}-\d{2}$/.test(start) && start > today ? start : today;
   return <Field label="Start date"><Input name="start_date" type="date" required defaultValue={value} /></Field>;
 }
 

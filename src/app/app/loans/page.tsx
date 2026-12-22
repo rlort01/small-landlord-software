@@ -24,7 +24,7 @@ type Loan = {
 };
 
 async function Loans() {
-  const { supabase } = await requireWorkspace();
+  const { supabase, workspace } = await requireWorkspace();
   const [{ data, error }, { data: properties }, { data: banks }] = await Promise.all([
     supabase.from("property_loans")
       .select("id, lender, loan_number_last4, original_principal_cents, annual_rate, term_months, first_payment_date, payment_cents, escrow_cents, notes, property_id, properties(name, entity_id), loan_payments(id, payment_number, paid_on, principal_cents, interest_cents, escrow_cents)")
@@ -34,7 +34,7 @@ async function Loans() {
   ]);
   if (error) throw new Error(error.message);
   const loans = (data ?? []) as unknown as Loan[];
-  const today = todayIso();
+  const today = todayIso(workspace.time_zone);
   const statuses = loans.map((l) => loanStatus({
     principalCents: Number(l.original_principal_cents), annualRate: Number(l.annual_rate), termMonths: l.term_months,
     firstPaymentDate: l.first_payment_date, paymentCents: l.payment_cents ? Number(l.payment_cents) : null,

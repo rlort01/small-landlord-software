@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { requireWorkspace } from "@/lib/auth";
+import { requireWorkspace, requireWriter } from "@/lib/auth";
 import { type ActionState, FormError, handle, uuid } from "@/lib/forms";
 import { appUrl } from "@/lib/integrations/email";
 import { connectAccountReady, createOwnerAccount, dashboardLink, getAccount, onboardingLink } from "@/lib/integrations/stripe-connect";
@@ -19,8 +19,9 @@ function requireConnect() {
   if (!providerStatus().connect) throw new FormError("Online rent payouts aren't switched on yet.");
 }
 
-async function ownerEntity(entityId: string) {
-  const { supabase, user, workspace } = await requireWorkspace();
+/** Reading Stripe stays open to an owner whose plan has ended, so they can still handle refunds and disputes. */
+async function ownerEntity(entityId: string, access: typeof requireWriter = requireWriter) {
+  const { supabase, user, workspace } = await access();
   const { data: me } = await supabase.from("workspace_members").select("role").eq("workspace_id", workspace.id).eq("user_id", user.id).maybeSingle();
   if (me?.role !== "owner") throw new FormError("Only the account owner can set up where rent is paid out.");
   const { data: entity } = await supabase.from("entities").select("id, name, entity_type, stripe_account_id, stripe_payouts_ready")
@@ -50,7 +51,7 @@ export async function startPayoutSetup(_prev: ActionState, form: FormData): Prom
 export async function openStripeDashboard(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
     requireConnect();
-    const entity = await ownerEntity(uuid(form, "entity_id", { required: true })!);
+    const entity = await ownerEntity(uuid(form, "entity_id", { required: true })!, requireWorkspace);
     if (!entity.stripe_account_id) throw new FormError("Set up payouts first.");
     redirect(await dashboardLink(entity.stripe_account_id));
   });
@@ -61,7 +62,7 @@ export async function setAchFeePayer(_prev: ActionState, form: FormData): Promis
   return handle(async () => {
     const entity = await ownerEntity(uuid(form, "entity_id", { required: true })!);
     const toTenant = form.get("payer") === "tenant";
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const { error } = await supabase.from("entities").update({ ach_fee_to_tenant: toTenant }).eq("id", entity.id);
     if (error) throw error;
     revalidatePath("/app/entities");
@@ -73,7 +74,7 @@ export async function setAchFeePayer(_prev: ActionState, form: FormData): Promis
 export async function checkPayoutSetup(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
     requireConnect();
-    const entity = await ownerEntity(uuid(form, "entity_id", { required: true })!);
+    const entity = await ownerEntity(uuid(form, "entity_id", { required: true })!, requireWorkspace);
     if (!entity.stripe_account_id) throw new FormError("Start payout setup first.");
     const account = await getAccount(entity.stripe_account_id);
     const ready = connectAccountReady(account);

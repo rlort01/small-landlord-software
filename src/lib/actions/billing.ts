@@ -9,6 +9,10 @@ import { PLAN_DOOR_LIMITS, PLAN_LABELS, type Plan } from "@/lib/plans";
 import { PRODUCT_NAME } from "@/lib/config";
 import { appUrl } from "@/lib/integrations/email";
 import { stripe } from "@/lib/integrations/stripe";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+/** Statuses where Stripe still has a subscription to change. */
+const SUBSCRIBED = ["active", "trialing", "past_due", "unpaid"];
 
 /** Picks a plan: Stripe test checkout when Stripe is set up, otherwise an instant sandbox switch. */
 export async function choosePlan(_prev: ActionState, form: FormData): Promise<ActionState> {
@@ -29,21 +33,29 @@ export async function choosePlan(_prev: ActionState, form: FormData): Promise<Ac
       const { error } = await supabase.rpc("sandbox_change_plan", { p_workspace_id: workspace.id, p_plan: plan, p_interval: interval });
       if (error) throw error;
       revalidatePath("/app", "layout");
-      return { ok: `Switched to ${PLAN_LABELS[plan]} (${interval}ly) in test mode. No card was charged.` };
+      return { ok: `Switched to ${PLAN_LABELS[plan]}${plan === "free" ? "" : ` (${interval}ly)`} in test mode. No card was charged.` };
     }
 
     const { data: billing, error: billingError } = await supabase.from("workspaces")
-      .select("plan, billing_interval, subscription_status, stripe_customer_id, stripe_subscription_id").eq("id", workspace.id).single();
+      .select("plan, billing_interval, subscription_status, cancel_at_period_end, stripe_customer_id, stripe_subscription_id").eq("id", workspace.id).single();
     if (billingError) throw billingError;
 
+    const subscriptionId: string | null = SUBSCRIBED.includes(billing.subscription_status) ? billing.stripe_subscription_id : null;
+    if (plan === "free") {
+      const ok = await switchToFree(workspace.id, subscriptionId, billing);
+      revalidatePath("/app", "layout");
+      return { ok };
+    }
+
     // Already subscribed: change that subscription. A second checkout would bill the owner twice.
-    if (billing.stripe_subscription_id && billing.subscription_status === "past_due") {
+    if (subscriptionId && (billing.subscription_status === "past_due" || billing.subscription_status === "unpaid")) {
       throw new FormError("Your last payment didn't go through. Update your card under \"Manage payment method and invoices\" first, then change plans.");
     }
-    if (billing.stripe_subscription_id && billing.subscription_status !== "canceled") {
-      if (billing.plan === plan && billing.billing_interval === interval) throw new FormError("You're already on that plan.");
-      await changeSubscription(billing.stripe_subscription_id, workspace.id, plan, interval);
+    if (subscriptionId) {
+      if (billing.plan === plan && billing.billing_interval === interval && !billing.cancel_at_period_end) throw new FormError("You're already on that plan.");
+      await changeSubscription(subscriptionId, workspace.id, plan, interval);
       revalidatePath("/app", "layout");
+      if (billing.plan === plan && billing.billing_interval === interval) return { ok: `You're staying on ${PLAN_LABELS[plan]}. It renews as before.` };
       return { ok: `Switching to ${PLAN_LABELS[plan]} (${interval}ly). Stripe credits the unused time on your old plan. This page updates in a moment.` };
     }
 
@@ -71,6 +83,28 @@ export async function choosePlan(_prev: ActionState, form: FormData): Promise<Ac
   });
 }
 
+/**
+ * Moves an account to the free one-door plan. A paid plan runs to the end of
+ * the time already paid for, and the webhook makes the switch then. One with a
+ * failed payment has no paid time left, so it ends now.
+ */
+async function switchToFree(workspaceId: string, subscriptionId: string | null, billing: { plan: string; subscription_status: string; cancel_at_period_end: boolean }): Promise<string> {
+  if (subscriptionId && (billing.subscription_status === "active" || billing.subscription_status === "trialing")) {
+    if (billing.cancel_at_period_end) throw new FormError("You're already moving to Free when your current plan ends.");
+    await stripe(`subscriptions/${subscriptionId}`, { cancel_at_period_end: true });
+    const { error } = await createAdminClient().from("workspaces").update({ cancel_at_period_end: true }).eq("id", workspaceId);
+    if (error) throw error;
+    return "Your plan won't renew. You keep it until the time you've paid for ends, then move to Free.";
+  }
+  if (!subscriptionId && billing.plan === "free" && billing.subscription_status === "active") throw new FormError("You're already on that plan.");
+  if (subscriptionId) await stripe(`subscriptions/${subscriptionId}`, {}, "DELETE");
+  // Owners can't write billing columns themselves; the caller has checked this is an owner with one unit or none.
+  const { error } = await createAdminClient().from("workspaces")
+    .update({ plan: "free", subscription_status: "active", cancel_at_period_end: false, current_period_end: null, stripe_subscription_id: null }).eq("id", workspaceId);
+  if (error) throw error;
+  return "You're on the Free plan. There's nothing to pay.";
+}
+
 /** Moves an existing subscription to another plan or interval, billing or crediting the difference now. */
 async function changeSubscription(subscriptionId: string, workspaceId: string, plan: Plan, interval: Interval) {
   const sub = await stripe<{ items: { data: { id: string }[] } }>(`subscriptions/${subscriptionId}`, {}, "GET");
@@ -86,6 +120,8 @@ async function changeSubscription(subscriptionId: string, workspaceId: string, p
       "items[0][price_data][product]": product.id,
       "items[0][price_data][unit_amount]": PLAN_PRICES_CENTS[plan][interval],
       "items[0][price_data][recurring][interval]": interval,
+      // Choosing a plan also undoes an earlier move to Free.
+      cancel_at_period_end: false,
       proration_behavior: "always_invoice",
       // A declined card leaves the old plan in place.
       payment_behavior: "error_if_incomplete",

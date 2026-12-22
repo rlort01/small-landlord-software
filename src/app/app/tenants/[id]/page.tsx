@@ -44,7 +44,7 @@ async function Tenant({ params }: { params: PageProps<"/app/tenants/[id]">["para
   const [balances, ledger, online, vehicles, pets, comms, screenings] = await Promise.all([
     ids.length ? supabase.from("lease_balances").select("lease_id, balance_due_cents, deposit_held_cents").in("lease_id", ids) : none,
     ids.length ? supabase.from("lease_ledger").select("lease_id, journal_entry_id, entry_date, description, charge_cents, payment_cents, source_type")
-      .in("lease_id", ids).order("entry_date", { ascending: false }).limit(100) : none,
+      .in("lease_id", ids).order("entry_date", { ascending: false }).order("created_at", { ascending: false }).order("line_id", { ascending: false }).limit(100) : none,
     supabase.from("payments").select("id, amount_cents, fee_cents, method, provider, status, created_at, failure_reason").eq("tenant_id", id).order("created_at", { ascending: false }),
     supabase.from("tenant_vehicles").select("*").eq("tenant_id", id).order("created_at"),
     supabase.from("tenant_pets").select("*").eq("tenant_id", id).order("created_at"),
@@ -142,7 +142,7 @@ async function Tenant({ params }: { params: PageProps<"/app/tenants/[id]">["para
               <Table head={["Date", "Method", "Amount", "Status"]}>
                 {online.data.map((p) => (
                   <tr key={p.id}>
-                    <Td>{shortDate(p.created_at)}</Td>
+                    <Td>{shortDate(p.created_at, workspace.time_zone)}</Td>
                     <Td>{p.method === "ach" ? "ACH" : "Card"}{p.provider === "sandbox" ? " (test)" : ""}</Td>
                     <Td className="tabular-nums">{money(p.amount_cents)}</Td>
                     <Td><Badge tone={p.status === "succeeded" ? "green" : p.status === "pending" ? "amber" : "red"}>{p.status}</Badge>{p.failure_reason ? <span className="ml-2 text-xs text-zinc-500">{p.failure_reason}</span> : null}</Td>
@@ -218,7 +218,7 @@ async function Tenant({ params }: { params: PageProps<"/app/tenants/[id]">["para
           <Table head={["Date", "Score", "Result"]} empty={!screenings.data?.length && <EmptyState>No screening reports.</EmptyState>}>
             {(screenings.data ?? []).map((s) => (
               <tr key={s.id}>
-                <Td>{shortDate(s.requested_at)}</Td>
+                <Td>{shortDate(s.requested_at, workspace.time_zone)}</Td>
                 <Td>{s.credit_score ?? "—"}</Td>
                 <Td><Badge tone={s.recommendation === "accept" ? "green" : s.recommendation === "decline" ? "red" : "amber"}>{s.recommendation ?? s.status}</Badge>
                   <p className="mt-1 text-xs text-zinc-500">{s.summary}</p></Td>
@@ -232,7 +232,7 @@ async function Tenant({ params }: { params: PageProps<"/app/tenants/[id]">["para
             <ul className="mb-4 space-y-3">
               {comms.data.map((c) => (
                 <li key={c.id} className="text-sm">
-                  <p><span className="font-medium capitalize">{c.channel.replace("_", " ")}</span> <span className="text-zinc-500">· {c.direction} · {dateTime(c.occurred_at)}</span></p>
+                  <p><span className="font-medium capitalize">{c.channel.replace("_", " ")}</span> <span className="text-zinc-500">· {c.direction} · {dateTime(c.occurred_at, workspace.time_zone)}</span></p>
                   {c.subject && <p className="font-medium">{c.subject}</p>}
                   {c.body && <p className="whitespace-pre-wrap text-zinc-700 dark:text-zinc-300">{c.body}</p>}
                 </li>
@@ -255,20 +255,20 @@ async function Tenant({ params }: { params: PageProps<"/app/tenants/[id]">["para
       </div>
 
       <div className="mt-6">
-        <DocumentsCard supabase={supabase} workspaceId={workspace.id} scope={{ tenantId: t.id }} allowShare />
+        <DocumentsCard supabase={supabase} workspace={workspace} scope={{ tenantId: t.id }} allowShare />
       </div>
     </>
   );
 }
 
 async function Messages({ tenantId, name, hasPortal }: { tenantId: string; name: string; hasPortal: boolean }) {
-  const { supabase } = await requireWorkspace();
+  const { supabase, workspace } = await requireWorkspace();
   const { data } = await supabase.from("messages").select("id, sender, body, created_at, read_at").eq("tenant_id", tenantId).order("created_at").limit(200);
   if (data?.some((m) => m.sender === "tenant" && !m.read_at)) await supabase.rpc("mark_messages_read", { p_tenant_id: tenantId });
   return (
     <>
       {!hasPortal && <p className="mb-3 text-sm text-amber-800">{name} hasn&apos;t joined the resident portal yet. They&apos;ll see your messages once they do; invite them above.</p>}
-      <MessageThread messages={(data ?? []) as Message[]} me="owner" tenantId={tenantId} otherName={name} action={sendOwnerMessage} />
+      <MessageThread messages={(data ?? []) as Message[]} me="owner" tenantId={tenantId} otherName={name} timeZone={workspace.time_zone} action={sendOwnerMessage} />
     </>
   );
 }

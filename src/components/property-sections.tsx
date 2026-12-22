@@ -94,11 +94,11 @@ export async function UtilitiesCard({ supabase, propertyId, units }: { supabase:
   );
 }
 
-export async function AssetsCard({ supabase, propertyId, units }: { supabase: SupabaseClient; propertyId: string; units: UnitOpt[] }) {
+export async function AssetsCard({ supabase, propertyId, units, timeZone }: { supabase: SupabaseClient; propertyId: string; units: UnitOpt[]; timeZone: string }) {
   const { data } = await supabase.from("property_assets")
     .select("id, kind, name, brand, model, serial_number, installed_on, warranty_provider, warranty_expires, unit_id").eq("property_id", propertyId).order("name");
   const label = new Map(units.map((u) => [u.id, u.label]));
-  const today = todayIso();
+  const today = todayIso(timeZone);
   return (
     <Card title="Appliances, systems and warranties">
       <Table head={["Item", "Brand / model", "Serial", "Installed", "Warranty", ""]} empty={!data?.length && <EmptyState>Nothing recorded.</EmptyState>}>

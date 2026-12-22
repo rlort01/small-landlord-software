@@ -32,9 +32,9 @@ async function RequestList({ searchParams }: { searchParams: PageProps<"/app/mai
   const filter: Filter = typeof sp.filter === "string" && sp.filter in FILTERS ? (sp.filter as Filter) : "open";
   const propertyFilter = typeof sp.property === "string" ? sp.property : undefined;
   const vendorFilter = typeof sp.vendor === "string" ? sp.vendor : undefined;
-  const { supabase } = await requireWorkspace();
+  const { supabase, workspace } = await requireWorkspace();
   await io();
-  const today = todayIso();
+  const today = todayIso(workspace.time_zone);
 
   let q = supabase.from("maintenance_requests")
     .select("id, title, category, priority, status, created_at, completed_on, scheduled_for, property_id, vendor_id, properties(name), units(label), vendors(name)")
@@ -46,8 +46,8 @@ async function RequestList({ searchParams }: { searchParams: PageProps<"/app/mai
   const all = data ?? [];
   const ids = all.map((r) => r.id);
   const [bills, expenses] = ids.length ? await Promise.all([
-    supabase.from("bills").select("maintenance_request_id, amount_cents").in("maintenance_request_id", ids),
-    supabase.from("ledger_lines").select("source_id, debit_cents").eq("source_type", "expense").eq("account_type", "expense").in("source_id", ids),
+    supabase.from("bills").select("maintenance_request_id, amount_cents").in("maintenance_request_id", ids).neq("status", "void"),
+    supabase.from("ledger_lines").select("source_id, debit_cents").eq("source_type", "expense").eq("account_type", "expense").eq("is_reversed", false).in("source_id", ids),
   ]) : [{ data: [] }, { data: [] }];
   const cost = new Map<string, number>();
   for (const b of bills.data ?? []) cost.set(b.maintenance_request_id!, (cost.get(b.maintenance_request_id!) ?? 0) + Number(b.amount_cents));

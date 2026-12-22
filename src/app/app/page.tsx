@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Badge, ButtonLink, Card, EmptyState, PageHeader, Stat, Table, Td } from "@/components/ui";
 import { requireWorkspace } from "@/lib/auth";
 import { type RollRow, VIEWS, type View, isExpiring, matchesView, parseView, summarize } from "@/lib/dashboard";
+import { formerTenantsOwing } from "@/lib/former-tenants";
 import { money, shortDate, todayIso } from "@/lib/format";
 import { PLAN_DOOR_LIMITS, PLAN_LABELS } from "@/lib/plans";
 
@@ -35,10 +36,10 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/app">["se
   const entityFilter = typeof sp.entity === "string" ? sp.entity : undefined;
   const { supabase, workspace } = await requireWorkspace();
   await io();
-  const today = todayIso();
+  const today = todayIso(workspace.time_zone);
   const year = Number(today.slice(0, 4));
 
-  const [roll, entitiesRes, banksRes, schedRes, billsRes, maintRes] = await Promise.all([
+  const [roll, entitiesRes, banksRes, schedRes, billsRes, maintRes, former] = await Promise.all([
     supabase.from("rent_roll")
       .select("entity_id, property_id, property_name, unit_id, unit_label, lease_id, end_date, rent_cents, market_rent_cents, balance_due_cents, deposit_held_cents, is_vacant")
       .order("property_name").order("unit_label").returns<RollRow[]>(),
@@ -48,6 +49,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/app">["se
     supabase.from("bills").select("id, entity_id, payee, amount_cents, due_date").eq("status", "open").order("due_date"),
     supabase.from("maintenance_requests").select("id, title, priority, status, created_at, properties(name), units(label)")
       .in("status", ["new", "scheduled", "in_progress", "waiting"]).order("created_at"),
+    formerTenantsOwing(supabase, workspace.id),
   ]);
   if (roll.error) throw new Error(roll.error.message);
   const rows = roll.data ?? [];
@@ -129,6 +131,16 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/app">["se
             </li>
           ))}
         </AttentionCard>
+        {former.length > 0 && (
+          <AttentionCard title="Former tenants who owe" count={former.length} href={`/app/leases/${former[0].leaseId}`} empty="">
+            {former.slice(0, 5).map((f) => (
+              <li key={f.leaseId} className="flex justify-between gap-2">
+                <span><TenantNames list={f.tenants} fallback={f.place} /><span className="text-zinc-500"> · {f.place}, left {shortDate(f.movedOut)}</span></span>
+                <Link className="tabular-nums text-alert hover:underline" href={`/app/leases/${f.leaseId}`}>{money(f.owedCents)}</Link>
+              </li>
+            ))}
+          </AttentionCard>
+        )}
         <AttentionCard title="Vacant units" count={vacant.length} href={dash({ view: "vacant" })} empty="Every unit is leased.">
           {vacant.slice(0, 5).map((r) => (
             <li key={r.unit_id} className="flex justify-between gap-2">

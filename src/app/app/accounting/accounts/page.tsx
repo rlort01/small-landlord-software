@@ -66,7 +66,7 @@ async function Accounts({ searchParams }: { searchParams: PageProps<"/app/accoun
               <Field label="Opening balance" hint="Optional. What the account held when you started using these books.">
                 <Input name="opening_balance" inputMode="decimal" placeholder="0.00" />
               </Field>
-              <DateField name="opening_date" label="As of" defaultValue={todayIso()} />
+              <DateField name="opening_date" label="As of" defaultValue={todayIso(ctx.workspace.time_zone)} />
             </ActionForm>
           </Card>
           <Card title="Add a category">

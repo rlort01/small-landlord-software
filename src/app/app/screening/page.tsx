@@ -18,7 +18,7 @@ export default function ScreeningPage() {
 }
 
 async function Screening() {
-  const { supabase } = await requireWorkspace();
+  const { supabase, workspace } = await requireWorkspace();
   const { data } = await supabase
     .from("screening_requests")
     .select("id, applicant_name, application_id, tenant_id, status, charge_status, price_cents, credit_score, recommendation, requested_at, properties(name)")
@@ -33,7 +33,7 @@ async function Screening() {
               : s.tenant_id ? <Link className="font-medium hover:underline" href={`/app/tenants/${s.tenant_id}`}>{s.applicant_name}</Link>
               : <span className="font-medium">{s.applicant_name}</span>}</Td>
             <Td>{(s.properties as unknown as { name: string } | null)?.name ?? "—"}</Td>
-            <Td>{shortDate(s.requested_at)}</Td>
+            <Td>{shortDate(s.requested_at, workspace.time_zone)}</Td>
             <Td>{s.price_cents != null ? money(s.price_cents) : "—"}</Td>
             <Td>{CHARGE_LABEL[s.charge_status] ?? s.charge_status}</Td>
             <Td>{SCREENING_STATUS_LABEL[s.status] ?? s.status}</Td>

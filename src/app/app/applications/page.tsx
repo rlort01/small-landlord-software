@@ -33,7 +33,7 @@ export default function ApplicationsPage() {
 const tone = (s: string) => (s === "approved" ? "green" : s === "denied" ? "red" : s === "info_requested" ? "amber" : "zinc") as "green" | "red" | "amber" | "zinc";
 
 async function ApplicationList() {
-  const { supabase } = await requireWorkspace();
+  const { supabase, workspace } = await requireWorkspace();
   const { data, error } = await supabase
     .from("rental_applications")
     .select("id, first_name, last_name, status, submitted_at, monthly_income_cents, properties(name), units(label), screening_requests(status, recommendation)")
@@ -48,7 +48,7 @@ async function ApplicationList() {
           <tr key={a.id}>
             <Td><Link className="font-medium hover:underline" href={`/app/applications/${a.id}`}>{a.first_name} {a.last_name}</Link></Td>
             <Td>{(a.properties as unknown as { name: string }).name}{a.units ? ` · ${(a.units as unknown as { label: string }).label}` : ""}</Td>
-            <Td>{shortDate(a.submitted_at)}</Td>
+            <Td>{shortDate(a.submitted_at, workspace.time_zone)}</Td>
             <Td>{a.monthly_income_cents != null ? money(a.monthly_income_cents) : "—"}</Td>
             <Td>{scr ? (scr.recommendation ?? scr.status.replace("_", " ")) : "—"}</Td>
             <Td><Badge tone={tone(a.status)}>{STATUS_LABEL[a.status] ?? a.status}</Badge></Td>
@@ -76,7 +76,7 @@ async function NewLink() {
 }
 
 async function Links() {
-  const { supabase } = await requireWorkspace();
+  const { supabase, workspace } = await requireWorkspace();
   const { data } = await supabase
     .from("application_links")
     .select("id, token, title, rent_cents, is_open, created_at, properties(name), units(label)")
@@ -90,7 +90,7 @@ async function Links() {
         return (
           <li key={l.id} className="text-sm">
             <p className="font-medium">{l.title ?? `${(l.properties as unknown as { name: string }).name}${l.units ? ` · ${(l.units as unknown as { label: string }).label}` : ""}`}</p>
-            <p className="text-xs text-zinc-500">{l.rent_cents ? `${money(l.rent_cents)}/mo · ` : ""}{l.is_open ? "Open" : "Closed"} · {shortDate(l.created_at)}</p>
+            <p className="text-xs text-zinc-500">{l.rent_cents ? `${money(l.rent_cents)}/mo · ` : ""}{l.is_open ? "Open" : "Closed"} · {shortDate(l.created_at, workspace.time_zone)}</p>
             <div className="mt-1 flex flex-wrap items-center gap-2">
               {l.is_open && <CopyButton value={url} />}
               {l.is_open && <a href={url} target="_blank" className="text-xs text-brand-700 hover:underline">Preview</a>}

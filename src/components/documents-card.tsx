@@ -10,8 +10,8 @@ import { shortDate } from "@/lib/format";
 type Scope = { propertyId?: string; unitId?: string; leaseId?: string; tenantId?: string };
 
 /** Files for one property, unit, lease or tenant, with upload and signed download links. */
-export async function DocumentsCard({ supabase, workspaceId, scope, title = "Attachments", photos = false, allowShare = false }: {
-  supabase: SupabaseClient; workspaceId: string; scope: Scope; title?: string; photos?: boolean; allowShare?: boolean;
+export async function DocumentsCard({ supabase, workspace, scope, title = "Attachments", photos = false, allowShare = false }: {
+  supabase: SupabaseClient; workspace: { id: string; time_zone: string }; scope: Scope; title?: string; photos?: boolean; allowShare?: boolean;
 }) {
   let q = supabase.from("documents").select("id, name, category, storage_path, size_bytes, visible_to_tenant, created_at, content_type");
   if (scope.leaseId) q = q.eq("lease_id", scope.leaseId);
@@ -37,7 +37,7 @@ export async function DocumentsCard({ supabase, workspaceId, scope, title = "Att
               </Td>
               <Td className="capitalize">{d.category}</Td>
               <Td className="whitespace-nowrap text-zinc-500">{fileSize(d.size_bytes)}</Td>
-              <Td>{shortDate(d.created_at)}</Td>
+              <Td>{shortDate(d.created_at, workspace.time_zone)}</Td>
               <Td className="text-right">
                 <span className="inline-flex gap-4">
                   {allowShare && <SmallActionButton action={toggleDocumentSharing} id={d.id} label={d.visible_to_tenant ? "Unshare" : "Share"} />}
@@ -49,7 +49,7 @@ export async function DocumentsCard({ supabase, workspaceId, scope, title = "Att
         </Table>
       )}
       <div className="mt-4">
-        <DocumentUploader workspaceId={workspaceId} {...scope} defaultCategory={photos ? "photo" : "other"} allowShare={allowShare} />
+        <DocumentUploader workspaceId={workspace.id} {...scope} defaultCategory={photos ? "photo" : "other"} allowShare={allowShare} />
       </div>
     </Card>
   );

@@ -112,6 +112,25 @@ export function chargeTenant(args: {
   });
 }
 
+/** Take back part or all of a charge: DR income, CR accounts receivable. */
+export function creditTenant(args: Parameters<typeof chargeTenant>[0]): JournalEntryDraft {
+  return flip(chargeTenant(args));
+}
+
+/** The same entry with debits and credits swapped. */
+function flip(entry: JournalEntryDraft): JournalEntryDraft {
+  return validateEntry({
+    ...entry,
+    lines: entry.lines.map(({ debitCents, creditCents, ...l }) => ({ ...l, debitCents: creditCents, creditCents: debitCents })),
+  });
+}
+
+/** Raise (positive) or lower (negative) a deposit that was already billed. */
+export function adjustDeposit(lease: LeaseContext, date: IsoDate, changeCents: Cents, idempotencyKey: string): JournalEntryDraft {
+  const entry = { ...chargeDeposit(lease, date, Math.abs(changeCents)), memo: "Security deposit correction", idempotencyKey };
+  return changeCents > 0 ? entry : flip(entry);
+}
+
 /** Bill the security deposit: DR receivable, CR deposits held (a liability, never income). */
 export function chargeDeposit(lease: LeaseContext, date: IsoDate, amountCents: Cents): JournalEntryDraft {
   positive(amountCents, "Deposit");
@@ -170,19 +189,27 @@ export function receivePayment(args: {
   });
 }
 
-/** Processor payout reaches the owner's bank: DR operating cash, CR payments in transit. */
-export function settlePayout(entityId: string, date: IsoDate, amountCents: Cents, payoutId: string): JournalEntryDraft {
-  positive(amountCents, "Payout");
+/**
+ * A processor payout reaches the owner's bank: DR bank, CR payments in transit
+ * for the rent in it. The gap between the two is what the processor kept (an
+ * expense), or card fees tenants paid on top of what it kept (a credit to the
+ * same account).
+ */
+export function payoutEntry(args: { entityId: string; date: IsoDate; payoutId: string; payoutCents: Cents; rentCents: Cents }): JournalEntryDraft {
+  assertCents(args.payoutCents, "Payout");
+  assertCents(args.rentCents, "Rent");
+  const side = (account: SystemAccountKey, debit: Cents): JournalLineDraft[] =>
+    debit === 0 ? [] : [debit > 0 ? { account, debitCents: debit } : { account, creditCents: -debit }];
   return validateEntry({
-    entityId,
-    entryDate: date,
+    entityId: args.entityId,
+    entryDate: args.date,
     sourceType: "adjustment",
-    memo: "Processor payout",
-    sourceId: undefined,
-    idempotencyKey: `payout:${payoutId}`,
+    memo: "Stripe payout to your bank",
+    idempotencyKey: `payout:${args.payoutId}`,
     lines: [
-      { account: "cash_operating", debitCents: amountCents },
-      { account: "payments_in_transit", creditCents: amountCents },
+      ...side("cash_operating", args.payoutCents),
+      ...side("payments_in_transit", -args.rentCents),
+      ...side("payment_processing_fees", args.rentCents - args.payoutCents),
     ],
   });
 }
@@ -215,33 +242,43 @@ export function recordExpense(args: {
 
 /**
  * Settle the deposit at move-out. The deposit first covers any unpaid balance,
- * then documented damages (income), and the rest is refunded to the tenant.
- * Returns the refund amount alongside the entry.
+ * then documented damages (income), and the rest is refunded to the tenant
+ * along with any credit on their account. Damages the deposit can't cover are
+ * charged to the tenant in a second entry.
  */
 export function settleDepositAtMoveOut(args: {
   lease: LeaseContext;
+  /** Identifies this settlement, so a repeat never posts twice. */
+  settlementId: string;
   date: IsoDate;
   depositHeldCents: Cents;
+  /** Positive when the tenant owes, negative when they have a credit. */
   balanceDueCents: Cents;
   damagesCents: Cents;
-}): { entry: JournalEntryDraft; refundCents: Cents; stillOwedCents: Cents } {
-  const { depositHeldCents: held, balanceDueCents: due, damagesCents: damages } = args;
-  for (const [v, l] of [[held, "Deposit"], [due, "Balance"], [damages, "Damages"]] as const) {
+  /** The account the refund is paid from. */
+  refundFrom?: string;
+}): { entry: JournalEntryDraft; extraCharge: JournalEntryDraft | null; refundCents: Cents; stillOwedCents: Cents } {
+  const { depositHeldCents: held, damagesCents: damages } = args;
+  assertCents(args.balanceDueCents, "Balance");
+  for (const [v, l] of [[held, "Deposit"], [damages, "Damages"]] as const) {
     assertCents(v, l);
     if (v < 0) throw new Error(`${l} cannot be negative`);
   }
   if (held === 0) throw new Error("No deposit is held for this lease");
 
   const dims = leaseDims(args.lease);
+  const due = Math.max(args.balanceDueCents, 0);
+  const credit = Math.max(-args.balanceDueCents, 0);
   const appliedToBalance = Math.min(held, due);
-  const appliedToDamages = Math.min(held - appliedToBalance, damages);
-  const refund = held - appliedToBalance - appliedToDamages;
-  const stillOwed = due - appliedToBalance + (damages - appliedToDamages);
+  const appliedToDamages = Math.min(held + credit - appliedToBalance, damages);
+  const refund = held + credit - appliedToBalance - appliedToDamages;
+  const uncoveredDamages = damages - appliedToDamages;
 
   const lines: JournalLineDraft[] = [{ account: "security_deposits_held", debitCents: held, ...dims }];
+  if (credit > 0) lines.push({ account: "accounts_receivable", debitCents: credit, ...dims, memo: "Tenant credit used at move-out" });
   if (appliedToBalance > 0) lines.push({ account: "accounts_receivable", creditCents: appliedToBalance, ...dims, memo: "Deposit applied to balance" });
   if (appliedToDamages > 0) lines.push({ account: "deposit_forfeiture_income", creditCents: appliedToDamages, ...dims, memo: "Deposit applied to damages" });
-  if (refund > 0) lines.push({ account: "cash_operating", creditCents: refund, propertyId: args.lease.propertyId, memo: "Deposit refund" });
+  if (refund > 0) lines.push({ account: args.refundFrom ?? "cash_operating", creditCents: refund, propertyId: args.lease.propertyId, memo: "Deposit refund" });
 
   return {
     entry: validateEntry({
@@ -250,11 +287,17 @@ export function settleDepositAtMoveOut(args: {
       sourceType: refund > 0 ? "deposit_refund" : "deposit_applied",
       memo: "Move-out deposit settlement",
       sourceId: args.lease.leaseId,
-      idempotencyKey: `moveout:${args.lease.leaseId}`,
+      idempotencyKey: `moveout:${args.settlementId}`,
       lines,
     }),
+    extraCharge: uncoveredDamages > 0
+      ? chargeTenant({
+          lease: args.lease, date: args.date, amountCents: uncoveredDamages, income: "other_income", sourceType: "recurring_charge",
+          memo: "Damages beyond the deposit", idempotencyKey: `moveout-extra:${args.settlementId}`,
+        })
+      : null,
     refundCents: refund,
-    stillOwedCents: stillOwed,
+    stillOwedCents: due - appliedToBalance + uncoveredDamages,
   };
 }
 
@@ -353,6 +396,8 @@ export function billPaymentEntry(args: {
   paidFromAccount: string;
   vendorId?: string;
   memo: string;
+  /** How many earlier payments of this bill were undone, so paying it again posts a new entry. */
+  undonePayments?: number;
 }): JournalEntryDraft {
   positive(args.amountCents, "Payment");
   return validateEntry({
@@ -360,7 +405,7 @@ export function billPaymentEntry(args: {
     entryDate: args.date,
     sourceType: "bill_payment",
     sourceId: args.billId,
-    idempotencyKey: `bill-payment:${args.billId}`,
+    idempotencyKey: `bill-payment:${args.billId}${args.undonePayments ? `:${args.undonePayments + 1}` : ""}`,
     memo: args.memo,
     lines: [
       { account: "accounts_payable", debitCents: args.amountCents, vendorId: args.vendorId },

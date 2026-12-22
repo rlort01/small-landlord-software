@@ -8,7 +8,9 @@ import { requireTenant, requireUser } from "@/lib/auth";
 import { type ActionState, FormError, dollars, handle, requiredText, text, uuid } from "@/lib/forms";
 import { CATEGORIES, PRIORITIES } from "@/lib/maintenance";
 import { providerFor, providerStatus, totalCharged } from "@/lib/payments";
-import { rentCheckout } from "@/lib/integrations/stripe-connect";
+import { consentText } from "@/lib/autopay";
+import { money } from "@/lib/format";
+import { autopaySetup, rentCheckout } from "@/lib/integrations/stripe-connect";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { appUrl } from "@/lib/integrations/email";
 import { stripe } from "@/lib/integrations/stripe";
@@ -132,6 +134,72 @@ export async function startPayment(_prev: ActionState, form: FormData): Promise<
     revalidatePath("/portal");
     redirect("/portal?paid=1");
   });
+}
+
+/**
+ * Turns on autopay for a lease. With Stripe Connect the tenant saves a bank
+ * account or card on Stripe's page and the webhook activates it; in test mode
+ * it's on right away. Only the server writes enrollments, after these checks.
+ */
+export async function startAutopay(_prev: ActionState, form: FormData): Promise<ActionState> {
+  return handle(async () => {
+    const { user, lease, tenants, tenantId } = await tenantOnLease(uuid(form, "lease_id", { required: true })!);
+    if (lease.status !== "active") throw new FormError("Autopay is only for a current lease.");
+    const method = text(form, "method") === "card" ? "card" : "ach";
+    const max = dollars(form, "max_amount", { required: true })!;
+    if (max > 5_000_000) throw new FormError("The limit can be at most $50,000.");
+    if (form.get("agree") !== "on") throw new FormError("Check the box to agree to automatic payments.");
+
+    const db = createAdminClient();
+    const { data: current, error: currentError } = await db.from("autopay_enrollments").select("tenant_id").eq("lease_id", lease.lease_id).eq("status", "active").maybeSingle();
+    if (currentError) throw currentError;
+    const mine = tenants.map((t) => t.id as string);
+    if (current && !mine.includes(current.tenant_id)) throw new FormError("Someone else on this lease already has autopay on. They need to turn it off first.");
+
+    const connect = providerStatus().connect;
+    const owner = connect ? await connectReady(tenantId, lease.lease_id) : null;
+    if (!owner && lease.payments_mode !== "sandbox") throw new FormError("Your landlord hasn't set up online rent payments yet.");
+    const { total } = totalCharged(lease.rent_cents, method, { achFeeToTenant: owner?.achFeeToTenant });
+    if (max < total) throw new FormError(`The limit has to cover at least one month's payment, ${money(total)}.`);
+
+    const id = crypto.randomUUID();
+    const consent = consentText({ owner: lease.owner_name, method, maxCents: max });
+    const enrollment = {
+      id, workspace_id: lease.workspace_id, lease_id: lease.lease_id, tenant_id: tenantId, method, max_cents: max, consent_text: consent,
+    };
+    if (owner) {
+      const tenant = tenants.find((t) => t.id === tenantId)!;
+      const back = `${appUrl()}/portal/pay?lease=${lease.lease_id}`;
+      const session = await autopaySetup({
+        enrollmentId: id, method, accountId: owner.accountId, email: owner.tenantEmail ?? user.email ?? null,
+        name: `${tenant.first_name} ${tenant.last_name}`, consent, successUrl: `${back}&autopay=started`, cancelUrl: back,
+      });
+      const { error } = await db.from("autopay_enrollments").insert({ ...enrollment, provider: "stripe", status: "pending", stripe_account_id: owner.accountId });
+      if (error) throw error;
+      redirect(session.url);
+    }
+    await cancelAutopay(db, lease.lease_id, mine);
+    const { error } = await db.from("autopay_enrollments").insert({ ...enrollment, provider: "sandbox", status: "active" });
+    if (error) throw error;
+    revalidatePath("/portal", "layout");
+    return { ok: "Autopay is on. This is test mode, so payments are simulated." };
+  });
+}
+
+export async function stopAutopay(_prev: ActionState, form: FormData): Promise<ActionState> {
+  return handle(async () => {
+    const { lease, tenants } = await tenantOnLease(uuid(form, "id", { required: true })!);
+    await cancelAutopay(createAdminClient(), lease.lease_id, tenants.map((t) => t.id));
+    revalidatePath("/portal", "layout");
+    return { ok: "Autopay is off." };
+  });
+}
+
+/** Ends these tenants' autopay on a lease, including any they started and didn't finish. */
+async function cancelAutopay(db: ReturnType<typeof createAdminClient>, leaseId: string, tenantIds: string[]) {
+  const { error } = await db.from("autopay_enrollments").update({ status: "canceled", canceled_at: new Date().toISOString() })
+    .eq("lease_id", leaseId).in("tenant_id", tenantIds).in("status", ["pending", "active"]);
+  if (error) throw error;
 }
 
 /** Tenant e-signature on a lease document. */

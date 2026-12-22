@@ -2,7 +2,7 @@ import "server-only";
 import { createClient } from "@supabase/supabase-js";
 
 /**
- * Service-role client for scheduled jobs only. It bypasses row level security,
+ * Service-role client for scheduled jobs, webhooks and server-only writes. It bypasses row level security,
  * so never use it in code that runs on behalf of a signed-in user.
  */
 export function createAdminClient() {

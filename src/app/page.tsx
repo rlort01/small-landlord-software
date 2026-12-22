@@ -134,12 +134,12 @@ export default function Home() {
             <p className="mt-2 max-w-2xl text-slate dark:text-zinc-400">
               Every feature on every plan. No per-unit fees, and bank rent payments are free for your tenants.
             </p>
-            <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-5">
               {PLANS.map((p) => (
                 <div key={p.plan} className="rounded-xl border border-line p-5 dark:border-zinc-800">
                   <h3 className="font-display text-lg font-bold text-brand-900 dark:text-white">{p.label}</h3>
                   <p className="mt-2 text-3xl font-semibold text-brand-900 dark:text-white">{formatCents(p.prices.month).replace(/\.00$/, "")}<span className="text-base font-normal text-zinc-500">/mo</span></p>
-                  <p className="mt-1 text-sm text-slate dark:text-zinc-400">Up to {p.doors} doors</p>
+                  <p className="mt-1 text-sm text-slate dark:text-zinc-400">{p.doors === 1 ? "1 door" : `Up to ${p.doors} doors`}</p>
                 </div>
               ))}
             </div>

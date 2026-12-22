@@ -5,7 +5,7 @@ import { verifyCaptcha, clientIp } from "@/lib/captcha";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { requireWorkspace } from "@/lib/auth";
+import { requireWriter } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { type ActionState, FormError, dollars, handle, text, uuid } from "@/lib/forms";
 import { CONSENT_VERSION, isDenialReason, parseApplicationForm, parseConsent } from "@/lib/applications";
@@ -21,7 +21,7 @@ import { PRODUCT_NAME } from "@/lib/config";
 // ---------------------------------------------------------------------------
 export async function createApplicationLink(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const unitId = uuid(form, "unit_id", { required: true })!;
     const { data: unit } = await supabase.from("units").select("id, property_id, market_rent_cents").eq("id", unitId).is("archived_at", null).maybeSingle();
     if (!unit) throw new FormError("Choose a unit");
@@ -37,7 +37,7 @@ export async function createApplicationLink(_prev: ActionState, form: FormData):
 
 export async function setApplicationLinkOpen(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     const open = form.get("open") === "true";
     const { error } = await supabase.from("application_links")
@@ -82,7 +82,7 @@ export async function submitApplication(_prev: ActionState, form: FormData): Pro
 // Owner: decisions
 // ---------------------------------------------------------------------------
 async function loadApp(id: string) {
-  const ctx = await requireWorkspace();
+  const ctx = await requireWriter();
   const { data: a } = await ctx.supabase
     .from("rental_applications")
     .select("id, status, first_name, last_name, email, access_key, used_consumer_report, conditions, denial_reasons, score_key_factors, unit_id, property_id, properties(name, address_line1, city, state), units(label)")
@@ -147,7 +147,7 @@ export async function denyApplication(_prev: ActionState, form: FormData): Promi
 export async function sendAdverseNotice(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
     const id = uuid(form, "id", { required: true })!;
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const notice = await buildNotice(id);
     const sent = await sendEmail(notice.email, `Notice about your rental application from ${workspace.name}`, notice.text).catch(() => false);
     if (!sent) throw new FormError("Email isn't set up yet. Print the notice and mail or hand it to the applicant, then mark it sent.");
@@ -160,7 +160,7 @@ export async function sendAdverseNotice(_prev: ActionState, form: FormData): Pro
 export async function markNoticeDelivered(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
     const id = uuid(form, "id", { required: true })!;
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const { error } = await supabase.from("rental_applications").update({ adverse_notice_sent_at: new Date().toISOString() }).eq("id", id);
     if (error) throw error;
     revalidatePath(`/app/applications/${id}`);
@@ -173,7 +173,7 @@ export async function markNoticeDelivered(_prev: ActionState, form: FormData): P
 // ---------------------------------------------------------------------------
 export async function convertApplication(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     const { data: a } = await supabase.from("rental_applications").select("*").eq("id", id).maybeSingle();
     if (!a) throw new FormError("Application not found");
@@ -219,7 +219,7 @@ export async function convertApplication(_prev: ActionState, form: FormData): Pr
 // ---------------------------------------------------------------------------
 export async function orderScreening(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, user } = await requireWorkspace();
+    const { supabase, user } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     const product = text(form, "product", { required: true, max: 20 })!;
     if (form.get("permissible_purpose") !== "on") {
@@ -264,7 +264,7 @@ export async function orderScreening(_prev: ActionState, form: FormData): Promis
 
 export async function cancelScreening(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const sid = uuid(form, "screening_id", { required: true })!;
     const { error } = await supabase.rpc("cancel_unpaid_screening", { p_screening_id: sid });
     if (error) throw error;

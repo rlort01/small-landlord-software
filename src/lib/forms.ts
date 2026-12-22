@@ -108,7 +108,7 @@ export function friendlyDbError(msg: string): string {
   if (/leases_one_active_per_unit/.test(msg)) return "That unit already has an active lease. End it before starting a new one.";
   if (/properties_.*_fkey|violates foreign key/.test(msg)) return "That record is in use and can't be changed this way.";
   if (/duplicate key.*units_property_id_label/.test(msg)) return "This property already has a unit with that name.";
-  if (/row-level security/i.test(msg)) return "You don't have permission to do that.";
+  if (/row-level security/i.test(msg)) return "You don't have permission to do that. If your trial or plan has ended, choose a plan under Billing first.";
   const closed = msg.match(/Books for this entity are closed through (\d{4}-\d{2}-\d{2})/i);
   if (closed) return `The books are closed through ${closed[1]}. Use a later date.`;
   if (/Partner ownership .* exceeds 100/i.test(msg)) return "Partner ownership adds up to more than 100%.";

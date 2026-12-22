@@ -22,9 +22,9 @@ export default function VendorPage({ params }: PageProps<"/app/vendors/[id]">) {
 
 async function Vendor({ params }: { params: PageProps<"/app/vendors/[id]">["params"] }) {
   const { id } = await params;
-  const { supabase } = await requireWorkspace();
+  const { supabase, workspace } = await requireWorkspace();
   await io();
-  const year = Number(todayIso().slice(0, 4));
+  const year = Number(todayIso(workspace.time_zone).slice(0, 4));
   const { data: v } = await supabase.from("vendors").select("*").eq("id", id).maybeSingle();
   if (!v) notFound();
 
@@ -61,7 +61,7 @@ async function Vendor({ params }: { params: PageProps<"/app/vendors/[id]">["para
         <Stat label={`Paid in ${year}`} value={money(thisYear)} hint={`1099 threshold ${money(threshold)}`} />
         <Stat label="Unpaid bills" value={money(open.reduce((s, b) => s + Number(b.amount_cents), 0))} hint={`${open.length} open`}
           href={open[0] ? `/app/accounting/bills?entity=${open[0].entity_id}` : undefined} />
-        <Stat label="1099 status" value={status} hint={v.w9_received_at ? `W-9 received ${shortDate(v.w9_received_at)}` : undefined} />
+        <Stat label="1099 status" value={status} hint={v.w9_received_at ? `W-9 received ${shortDate(v.w9_received_at, workspace.time_zone)}` : undefined} />
       </div>
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
@@ -69,7 +69,7 @@ async function Vendor({ params }: { params: PageProps<"/app/vendors/[id]">["para
             <Table head={["Opened", "Job", "Property", "Status"]} empty={!jobs?.length && <EmptyState>No jobs assigned yet.</EmptyState>}>
               {(jobs ?? []).map((j) => (
                 <tr key={j.id}>
-                  <Td>{shortDate(j.created_at)}</Td>
+                  <Td>{shortDate(j.created_at, workspace.time_zone)}</Td>
                   <Td><Link className="hover:underline" href={`/app/maintenance/${j.id}`}>{j.title}</Link></Td>
                   <Td className="text-zinc-500">{(j.properties as unknown as { name: string }).name}</Td>
                   <Td>{STATUSES[j.status as keyof typeof STATUSES]}</Td>

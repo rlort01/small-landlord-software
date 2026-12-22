@@ -3,6 +3,7 @@ import { type Message, MessageThread } from "@/components/message-thread";
 import { Card, PageHeader } from "@/components/ui";
 import { sendTenantMessage } from "@/lib/actions/messages";
 import { requireTenant } from "@/lib/auth";
+import { DEFAULT_TIME_ZONE } from "@/lib/format";
 
 export default function PortalMessages() {
   return (
@@ -23,11 +24,12 @@ async function Conversations() {
   return (
     <div className="space-y-6">
       {tenants.map((t) => {
-        const owner = leases.find((l) => l.workspace_id === t.workspace_id)?.owner_name ?? "your landlord";
+        const lease = leases.find((l) => l.workspace_id === t.workspace_id);
+        const owner = lease?.owner_name ?? "your landlord";
         return (
           <Card key={t.id} title={tenants.length > 1 ? `With ${owner}` : undefined}>
             <MessageThread messages={((data ?? []).filter((m) => m.tenant_id === t.id)) as Message[]} me="tenant" tenantId={t.id}
-              otherName={owner} action={sendTenantMessage} />
+              otherName={owner} timeZone={lease?.time_zone ?? DEFAULT_TIME_ZONE} action={sendTenantMessage} />
           </Card>
         );
       })}

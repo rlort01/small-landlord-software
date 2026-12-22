@@ -23,7 +23,7 @@ do $$ begin
 end $$;
 
 insert into public.workspaces (id, name, plan) values ('00000000-0000-0000-0000-00000000501a', 'Solo test', 'solo');
-select pg_temp.expect_error($$insert into public.workspaces (name, plan) values ('x', 'free')$$, 'check constraint');
+select pg_temp.expect_error($$insert into public.workspaces (name, plan) values ('x', 'bogus')$$, 'check constraint');
 insert into public.entities (id, workspace_id, name)
   values ('00000000-0000-0000-0000-00000000502a', '00000000-0000-0000-0000-00000000501a', 'Solo LLC');
 insert into public.properties (id, workspace_id, entity_id, name, address_line1, city, state, postal_code)
