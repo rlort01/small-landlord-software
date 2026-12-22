@@ -3,7 +3,7 @@ import { ActionForm } from "@/components/action-form";
 import { RemoveButton } from "@/components/archive-controls";
 import { Badge, ButtonLink, Card, Detail, EmptyState, Field, Input, Select, Table, Td } from "@/components/ui";
 import { addAccess, addAsset, addUtility, removeAccess, removeAsset, removeUtility } from "@/lib/actions/records";
-import { money, shortDate } from "@/lib/format";
+import { money, shortDate, todayIso } from "@/lib/format";
 
 export type PropertyRow = Record<string, string | number | null> & { id: string; state: string };
 
@@ -98,7 +98,7 @@ export async function AssetsCard({ supabase, propertyId, units }: { supabase: Su
   const { data } = await supabase.from("property_assets")
     .select("id, kind, name, brand, model, serial_number, installed_on, warranty_provider, warranty_expires, unit_id").eq("property_id", propertyId).order("name");
   const label = new Map(units.map((u) => [u.id, u.label]));
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIso();
   return (
     <Card title="Appliances, systems and warranties">
       <Table head={["Item", "Brand / model", "Serial", "Installed", "Warranty", ""]} empty={!data?.length && <EmptyState>Nothing recorded.</EmptyState>}>

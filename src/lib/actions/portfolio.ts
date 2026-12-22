@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireUser, requireWorkspace } from "@/lib/auth";
 import { isServedState, notServedMessage } from "@/lib/launch-states";
-import { type ActionState, FormError, dollars, handle, integer, isoDate, requiredText, text, uuid } from "@/lib/forms";
+import { type ActionState, FormError, dollars, handle, integer, isoDate, requiredText, roomCount, text, uuid } from "@/lib/forms";
 
 const ENTITY_TYPES = ["individual", "llc", "partnership", "corporation", "trust"] as const;
 const PROPERTY_TYPES = ["single_family", "multi_family", "condo", "townhouse", "mobile_home", "other"] as const;
@@ -121,8 +121,8 @@ export async function createUnit(_prev: ActionState, form: FormData): Promise<Ac
       workspace_id: workspace.id,
       property_id: propertyId,
       label: requiredText(form, "label", 50),
-      bedrooms: text(form, "bedrooms") ? Number(text(form, "bedrooms")) : null,
-      bathrooms: text(form, "bathrooms") ? Number(text(form, "bathrooms")) : null,
+      bedrooms: roomCount(form, "bedrooms"),
+      bathrooms: roomCount(form, "bathrooms"),
       market_rent_cents: dollars(form, "market_rent"),
     });
     if (error) throw error;

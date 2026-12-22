@@ -113,10 +113,10 @@ describe("imported opening balances", () => {
     expect(net(e, "accounts_receivable")).toBe(0);
     expect(e.idempotencyKey).toBe("deposit:L1");
   });
-  it("books money owed as receivable and a prepayment as prepaid rent", () => {
+  it("books money owed as receivable and a prepayment as a credit the next rent charge uses", () => {
     expect(net(importedBalanceEntry(lease, "2026-12-31", 15000), "accounts_receivable")).toBe(15000);
     const pre = importedBalanceEntry(lease, "2026-12-31", -5000);
-    expect(net(pre, "prepaid_rent")).toBe(-5000);
+    expect(net(pre, "accounts_receivable")).toBe(-5000);
     expect(totals(pre).debits).toBe(totals(pre).credits);
     expect(() => importedBalanceEntry(lease, "2026-12-31", 0)).toThrow();
   });

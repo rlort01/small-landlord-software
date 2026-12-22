@@ -35,7 +35,7 @@ async function Receipt({ params }: { params: PageProps<"/portal/receipts/[id]">[
           <div><dt className="text-zinc-500">For</dt><dd>{lease ? `${lease.property_name} · ${lease.unit_label}, ${lease.address}` : "—"}</dd></div>
           <div><dt className="text-zinc-500">Method</dt><dd>{p.method === "ach" ? "Bank transfer (ACH)" : "Card"}</dd></div>
           <div><dt className="text-zinc-500">Applied to balance</dt><dd className="text-lg font-semibold">{money(p.amount_cents)}</dd></div>
-          {Number(p.fee_cents) > 0 && <div><dt className="text-zinc-500">Card fee</dt><dd>{money(p.fee_cents)} (total charged {money(Number(p.amount_cents) + Number(p.fee_cents))})</dd></div>}
+          {Number(p.fee_cents) > 0 && <div><dt className="text-zinc-500">{p.method === "ach" ? "Bank fee" : "Card fee"}</dt><dd>{money(p.fee_cents)} (total charged {money(Number(p.amount_cents) + Number(p.fee_cents))})</dd></div>}
         </dl>
         <p className="mt-6 text-xs text-zinc-500">Print this page or save it as a PDF from your browser&apos;s print menu.</p>
       </Card>

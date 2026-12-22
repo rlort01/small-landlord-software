@@ -10,7 +10,7 @@ import { Badge, ButtonLink, Card, Detail, EmptyState, Field, Input, PageHeader, 
 import { addPet, addVehicle, inviteToPortal, logCommunication, removePet, removeVehicle } from "@/lib/actions/records";
 import { FEATURES } from "@/lib/features";
 import { requireWorkspace } from "@/lib/auth";
-import { money, shortDate } from "@/lib/format";
+import { dateTime, money, shortDate } from "@/lib/format";
 
 export default function TenantPage({ params }: PageProps<"/app/tenants/[id]">) {
   return (
@@ -232,7 +232,7 @@ async function Tenant({ params }: { params: PageProps<"/app/tenants/[id]">["para
             <ul className="mb-4 space-y-3">
               {comms.data.map((c) => (
                 <li key={c.id} className="text-sm">
-                  <p><span className="font-medium capitalize">{c.channel.replace("_", " ")}</span> <span className="text-zinc-500">· {c.direction} · {new Date(c.occurred_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}</span></p>
+                  <p><span className="font-medium capitalize">{c.channel.replace("_", " ")}</span> <span className="text-zinc-500">· {c.direction} · {dateTime(c.occurred_at)}</span></p>
                   {c.subject && <p className="font-medium">{c.subject}</p>}
                   {c.body && <p className="whitespace-pre-wrap text-zinc-700 dark:text-zinc-300">{c.body}</p>}
                 </li>

@@ -23,6 +23,11 @@ export function providerStatus(env: Record<string, string | undefined> = process
   return { stripe, connect: stripe && env.STRIPE_CONNECT_ENABLED === "true" && !!env.SUPABASE_SECRET_KEY };
 }
 
+/** Tenants pay on an active lease any time, and on an ended one while they still owe. */
+export function canPay(lease: { status: string; balance_due_cents: number }): boolean {
+  return lease.status === "active" || Number(lease.balance_due_cents) > 0;
+}
+
 /** Which provider handles a method; "sandbox" settles instantly for testing. */
 export function providerFor(method: PaymentMethod, status: ProviderStatus): "sandbox" | "stripe" {
   if (status.connect) return "stripe";

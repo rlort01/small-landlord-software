@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireWorkspace } from "@/lib/auth";
-import { FormError, friendlyDbError } from "@/lib/forms";
+import { FormError, errorMessage, friendlyDbError } from "@/lib/forms";
 import { parseCsv } from "@/lib/import/csv";
 import { type ColumnMapping, IMPORT_FIELDS, type ImportRow, normalizeRows, propertyKey } from "@/lib/import/mapping";
 import { PLAN_DOOR_LIMITS, PLAN_LABELS } from "@/lib/plans";
@@ -43,7 +43,7 @@ export async function runImport(input: ImportInput): Promise<ImportOutcome> {
     return await importRows(input);
   } catch (e) {
     if (e instanceof FormError) return { error: e.message };
-    return { error: friendlyDbError(e instanceof Error ? e.message : String(e)) };
+    return { error: friendlyDbError(errorMessage(e)) };
   }
 }
 
@@ -110,7 +110,7 @@ async function importRows(input: ImportInput): Promise<ImportOutcome> {
       await createLease(r, unitId, tenantId);
       leasedUnits.add(unitId);
     } catch (e) {
-      notes.push(`Row ${r.line}: ${e instanceof FormError ? e.message : friendlyDbError(e instanceof Error ? e.message : String(e))}`);
+      notes.push(`Row ${r.line}: ${e instanceof FormError ? e.message : friendlyDbError(errorMessage(e))}`);
     }
   }
 

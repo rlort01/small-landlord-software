@@ -30,6 +30,9 @@ function listingFields(form: FormData) {
   };
 }
 
+/** Stored when a unit has no rent yet; a listing can't be published with it. */
+const PLACEHOLDER_RENT_CENTS = 100;
+
 export async function createListing(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
     const { supabase, workspace } = await requireWorkspace();
@@ -43,7 +46,7 @@ export async function createListing(_prev: ActionState, form: FormData): Promise
     const { data, error } = await supabase.from("listings").insert({
       workspace_id: workspace.id, property_id: unit.property_id, unit_id: unit.id,
       title: text(form, "title", { max: 120 }) ?? `${beds}${p.name}${unit.label !== "Main" ? ` · ${unit.label}` : ""}, ${p.city}`.slice(0, 120),
-      rent_cents: dollars(form, "rent") ?? unit.market_rent_cents ?? 100,
+      rent_cents: dollars(form, "rent") ?? unit.market_rent_cents ?? PLACEHOLDER_RENT_CENTS,
       prescreen_questions: ["When would you like to move in?", "How many people will live in the home?", "Do you have pets? Please describe them."],
     }).select("id").single();
     if (error) throw error;
@@ -73,6 +76,7 @@ export async function setListingStatus(_prev: ActionState, form: FormData): Prom
       .select("id, property_id, unit_id, title, rent_cents, description, application_link_id").eq("id", id).maybeSingle();
     if (!l) throw new FormError("Listing not found");
     if (status === "published" && !(l.description ?? "").trim()) throw new FormError("Add a description before publishing.");
+    if (status === "published" && Number(l.rent_cents) <= PLACEHOLDER_RENT_CENTS) throw new FormError("Set the monthly rent before publishing.");
     const update: Record<string, unknown> = { status };
     if (status === "published") {
       const { data: link } = l.application_link_id

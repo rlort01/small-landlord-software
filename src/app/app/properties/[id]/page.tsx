@@ -6,7 +6,7 @@ import { Badge, Card, EmptyState, Field, Input, PageHeader, Table, Td } from "@/
 import { requireWorkspace } from "@/lib/auth";
 import { createUnit, removeUnit, restoreUnit } from "@/lib/actions/portfolio";
 import { RemoveButton, RestoreButton } from "@/components/archive-controls";
-import { money } from "@/lib/format";
+import { money, shortDate } from "@/lib/format";
 import { DocumentsCard } from "@/components/documents-card";
 import { InspectionsCard } from "@/components/inspections-card";
 import { AccessCard, AssetsCard, PropertyDetailsCard, UtilitiesCard, type PropertyRow } from "@/components/property-sections";
@@ -88,7 +88,7 @@ async function Property({ params, searchParams }: PageProps<"/app/properties/[id
                 {archived.map((a) => (
                   <tr key={a.id}>
                     <Td className="text-zinc-500"><Link className="hover:underline" href={`/app/units/${a.id}`}>{a.label}</Link></Td>
-                    <Td className="text-zinc-500">{new Date(a.archived_at as string).toLocaleDateString("en-US")}</Td>
+                    <Td className="text-zinc-500">{shortDate(a.archived_at as string)}</Td>
                     <Td className="text-right"><RestoreButton action={restoreUnit} id={a.id} /></Td>
                   </tr>
                 ))}

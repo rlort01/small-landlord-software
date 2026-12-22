@@ -57,6 +57,8 @@ async function recordLead(resend: Resend, emailId: string, slug: string) {
   const sender = mail.reply_to?.[0] ?? mail.from;
   const email = sender.match(/<([^>]+)>/)?.[1] ?? sender.trim();
   const name = sender.includes("<") ? sender.slice(0, sender.indexOf("<")).replace(/"/g, "").trim() : "";
+  // Trying again can't fix an address we can't store, so bounces and junk mail stop here.
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 200) return NextResponse.json({ ignored: "no usable sender" });
   const fromZillow = /zillow|trulia|hotpads/i.test(`${mail.from} ${mail.subject}`);
   const body = (mail.text ?? mail.html?.replace(/<[^>]+>/g, " ") ?? "").replace(/\s+\n/g, "\n").trim();
   const { error: dbError } = await createAdminClient().rpc("record_email_lead", {

@@ -10,6 +10,13 @@ export function parseIsoDate(d: IsoDate): Date {
   return date;
 }
 
+/** Whether a string is a real calendar date (2026-02-30 is not). */
+export function isIsoDate(v: unknown): v is IsoDate {
+  if (typeof v !== "string" || !ISO.test(v)) return false;
+  const date = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && toIsoDate(date) === v;
+}
+
 export function toIsoDate(d: Date): IsoDate {
   return d.toISOString().slice(0, 10);
 }

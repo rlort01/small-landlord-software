@@ -37,6 +37,13 @@ export async function requireWorkspace() {
   return { supabase, user, workspace: data };
 }
 
+/** Whether the signed-in user is an owner of the workspace. Billing is for owners only. */
+export async function isWorkspaceOwner(supabase: Client, workspaceId: string, userId: string): Promise<boolean> {
+  const { data } = await supabase.from("workspace_members").select("role")
+    .eq("workspace_id", workspaceId).eq("user_id", userId).maybeSingle();
+  return data?.role === "owner";
+}
+
 type Client = Awaited<ReturnType<typeof createClient>>;
 
 /** Links tenant records with this user's confirmed email, then reports whether they have any. */

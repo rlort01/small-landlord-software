@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Badge, ButtonLink, Card, EmptyState, PageHeader, Stat, Table, Td } from "@/components/ui";
 import { requireTenant } from "@/lib/auth";
 import { money, shortDate } from "@/lib/format";
+import { canPay } from "@/lib/payments";
 
 export default function PortalHome({ searchParams }: PageProps<"/portal">) {
   return (
@@ -50,10 +51,10 @@ async function Home({ searchParams }: { searchParams: PageProps<"/portal">["sear
               <Stat label="Monthly rent" value={money(l.rent_cents)} hint={`Due on day ${l.rent_due_day}`} />
               <Stat label="Deposit held" value={money(l.deposit_held_cents)} hint={`Lease ${shortDate(l.start_date)} – ${l.end_date ? shortDate(l.end_date) : "month to month"}`} />
             </div>
-            {l.status === "active" && (
+            {canPay(l) && (
               <div className="flex gap-3">
                 <ButtonLink href={`/portal/pay?lease=${l.lease_id}`}>Pay now</ButtonLink>
-                <ButtonLink variant="secondary" href={`/portal/maintenance?lease=${l.lease_id}`}>Request maintenance</ButtonLink>
+                {l.status === "active" && <ButtonLink variant="secondary" href={`/portal/maintenance?lease=${l.lease_id}`}>Request maintenance</ButtonLink>}
               </div>
             )}
             {!!pays.length && (

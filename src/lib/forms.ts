@@ -1,4 +1,5 @@
 import { unstable_rethrow } from "next/navigation";
+import { isIsoDate } from "./dates";
 
 /** Shared helpers for reading and validating form posts in Server Actions. */
 
@@ -45,12 +46,19 @@ export function integer(form: FormData, name: string, min: number, max: number, 
   return n;
 }
 
+/** Beds or baths: a whole or half number, or null when left blank. */
+export function roomCount(form: FormData, name: string): number | null {
+  const v = text(form, name, { max: 6 });
+  if (v === null) return null;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0 || n > 50 || Math.round(n * 2) !== n * 2) throw new FormError("Beds and baths must be whole or half numbers");
+  return n;
+}
+
 export function isoDate(form: FormData, name: string, opts: { required?: boolean } = {}): string | null {
   const v = text(form, name, { required: opts.required, max: 10 });
   if (v === null) return null;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(`${v}T00:00:00Z`))) {
-    throw new FormError(`${label(name)} must be a valid date`);
-  }
+  if (!isIsoDate(v)) throw new FormError(`${label(name)} must be a valid date`);
   return v;
 }
 
@@ -74,10 +82,21 @@ export async function handle(fn: () => Promise<ActionState | void>): Promise<Act
     // Let Next.js redirects and not-found signals through.
     unstable_rethrow(e);
     if (e instanceof FormError) return { error: e.message };
-    const msg = e instanceof Error ? e.message : String(e);
-    return { error: friendlyDbError(msg) };
+    const msg = errorMessage(e);
+    const friendly = friendlyDbError(msg);
+    // Anything we can't explain to the user goes to the server log, so it can be found later.
+    if (friendly === UNKNOWN_ERROR) console.error("action failed:", msg);
+    return { error: friendly };
   }
 }
+
+/** The message of anything thrown. Supabase returns errors as plain objects, not Error instances. */
+export function errorMessage(e: unknown): string {
+  if (e && typeof e === "object" && "message" in e && typeof e.message === "string") return e.message;
+  return String(e);
+}
+
+const UNKNOWN_ERROR = "Something went wrong saving that. Please try again.";
 
 export function friendlyDbError(msg: string): string {
   if (/Door limit reached/i.test(msg)) return msg.replace(/^.*?(Door limit reached)/i, "$1") + ". Upgrade your plan to add more units.";
@@ -90,5 +109,10 @@ export function friendlyDbError(msg: string): string {
   if (/properties_.*_fkey|violates foreign key/.test(msg)) return "That record is in use and can't be changed this way.";
   if (/duplicate key.*units_property_id_label/.test(msg)) return "This property already has a unit with that name.";
   if (/row-level security/i.test(msg)) return "You don't have permission to do that.";
-  return "Something went wrong saving that. Please try again.";
+  const closed = msg.match(/Books for this entity are closed through (\d{4}-\d{2}-\d{2})/i);
+  if (closed) return `The books are closed through ${closed[1]}. Use a later date.`;
+  if (/Partner ownership .* exceeds 100/i.test(msg)) return "Partner ownership adds up to more than 100%.";
+  if (/Reversal date .* is before the original/i.test(msg)) return "That entry is dated in the future, so it can't be undone until then.";
+  if (/A workspace needs at least one owner/i.test(msg)) return "There has to be at least one owner.";
+  return UNKNOWN_ERROR;
 }

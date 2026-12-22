@@ -64,6 +64,8 @@ export function planLateFee(
 
 interface LeaseRow {
   id: string;
+  status: string;
+  move_out_date: string | null;
   unit_id: string;
   start_date: string;
   end_date: string | null;
@@ -79,7 +81,7 @@ interface LeaseRow {
   lease_tenants: { tenant_id: string; is_primary: boolean }[];
 }
 
-const LEASE_SELECT = `id, unit_id, start_date, end_date, rent_cents, rent_due_day, deposit_cents, prorate_first_month,
+const LEASE_SELECT = `id, status, move_out_date, unit_id, start_date, end_date, rent_cents, rent_due_day, deposit_cents, prorate_first_month,
   late_fee_grace_days, late_fee_type, late_fee_amount, billing_start_date,
   units!inner(property_id, properties!inner(entity_id)), lease_tenants(tenant_id, is_primary)`;
 
@@ -123,7 +125,15 @@ export async function syncLease(supabase: SupabaseClient, leaseId: string, asOf:
   return syncLoaded(supabase, data as unknown as LeaseRow, asOf);
 }
 
-async function syncLoaded(supabase: SupabaseClient, row: LeaseRow, asOf: IsoDate): Promise<SyncResult> {
+/** The last day a lease can be charged through: an ended lease stops at its move-out date. */
+export function billThrough(row: { status: string; move_out_date: string | null; end_date: string | null }, asOf: IsoDate): IsoDate {
+  if (row.status !== "ended") return asOf;
+  const last = row.move_out_date ?? row.end_date;
+  return last && last < asOf ? last : asOf;
+}
+
+async function syncLoaded(supabase: SupabaseClient, row: LeaseRow, today: IsoDate): Promise<SyncResult> {
+  const asOf = billThrough(row, today);
   const { ctx, terms, depositCents } = toLease(row);
   const drafts = planCharges(ctx, terms, depositCents, asOf);
   for (const d of drafts) await postEntry(supabase, d);
@@ -131,18 +141,25 @@ async function syncLoaded(supabase: SupabaseClient, row: LeaseRow, asOf: IsoDate
   const { data: bal, error } = await supabase
     .from("lease_balances").select("balance_due_cents").eq("lease_id", row.id).single();
   if (error) throw new Error(error.message);
-  const fee = planLateFee(ctx, terms, rentChargesThrough(terms, asOf), Number(bal.balance_due_cents), asOf);
+  // A bank payment takes days to clear. The tenant has paid, so it doesn't count as late;
+  // if it fails, the next run sees the full balance and assesses the fee then.
+  const { data: clearing, error: clearingError } = await supabase
+    .from("payments").select("amount_cents").eq("lease_id", row.id).eq("status", "processing");
+  if (clearingError) throw new Error(clearingError.message);
+  const owed = Number(bal.balance_due_cents) - (clearing ?? []).reduce((s, p) => s + Number(p.amount_cents), 0);
+  const fee = planLateFee(ctx, terms, rentChargesThrough(terms, asOf), owed, asOf);
   if (fee) await postEntry(supabase, fee);
   return { leaseId: row.id, posted: drafts.length + (fee ? 1 : 0), lateFee: Boolean(fee) };
 }
 
-/** Runs the daily job across every active lease the client can see. One lease failing never stops the rest. */
+/** Runs the daily job across every lease still being billed: active, or ended with a move-out date still ahead. One lease failing never stops the rest. */
 export async function syncAllActiveLeases(supabase: SupabaseClient, asOf: IsoDate): Promise<SyncResult[]> {
   const results: SyncResult[] = [];
   const pageSize = 500;
   for (let from = 0; ; from += pageSize) {
     const { data, error } = await supabase
-      .from("leases").select(LEASE_SELECT).eq("status", "active").order("id").range(from, from + pageSize - 1);
+      .from("leases").select(LEASE_SELECT)
+      .or(`status.eq.active,and(status.eq.ended,move_out_date.gte.${asOf})`).order("id").range(from, from + pageSize - 1);
     if (error) throw new Error(error.message);
     for (const row of (data ?? []) as unknown as LeaseRow[]) {
       try {

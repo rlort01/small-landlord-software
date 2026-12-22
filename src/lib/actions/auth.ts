@@ -6,10 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { type ActionState, handle, requiredText, text, FormError } from "@/lib/forms";
 import { TERMS_VERSION } from "@/lib/legal";
 import { captchaToken } from "@/lib/captcha";
-
-function safeNext(next: string | null): string {
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/app";
-}
+import { safeNext } from "@/lib/safe-next";
 
 export async function signIn(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {

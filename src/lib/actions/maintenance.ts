@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireWorkspace } from "@/lib/auth";
 import { type ActionState, FormError, dollars, handle, isoDate, requiredText, text, uuid } from "@/lib/forms";
+import { todayIso } from "@/lib/format";
 import { account } from "@/lib/ledger/accounts-db";
 import { postEntry } from "@/lib/ledger/post";
 import { billEntry, expenseEntry } from "@/lib/ledger/posting";
@@ -60,7 +61,7 @@ export async function updateRequest(_prev: ActionState, form: FormData): Promise
     const { supabase } = await requireWorkspace();
     const id = uuid(form, "id", { required: true })!;
     const status = pick(text(form, "status"), STATUSES, "new") as string;
-    const completedOn = status === "completed" ? isoDate(form, "completed_on") ?? new Date().toISOString().slice(0, 10) : null;
+    const completedOn = status === "completed" ? isoDate(form, "completed_on") ?? todayIso() : null;
     const { error } = await supabase.from("maintenance_requests").update({
       status,
       priority: pick(text(form, "priority"), PRIORITIES, "normal"),
