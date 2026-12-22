@@ -428,8 +428,9 @@ export function importedDepositEntry(lease: LeaseContext, date: IsoDate, amountC
 
 /**
  * What the tenant owed (positive) or had prepaid (negative) when the lease was
- * imported, offset to opening balance equity. Prepaid rent is held as a
- * liability until rent charges apply it, the same as payments made in advance.
+ * imported, offset to opening balance equity. A prepayment is a credit on the
+ * tenant's receivable, the same as any payment made in advance, so the next
+ * rent charge uses it up.
  */
 export function importedBalanceEntry(lease: LeaseContext, date: IsoDate, balanceCents: Cents): JournalEntryDraft {
   assertCents(balanceCents, "Balance");
@@ -447,7 +448,7 @@ export function importedBalanceEntry(lease: LeaseContext, date: IsoDate, balance
     lines: [
       owed
         ? { account: "accounts_receivable", debitCents: amount, ...dims }
-        : { account: "prepaid_rent", creditCents: amount, ...dims },
+        : { account: "accounts_receivable", creditCents: amount, ...dims },
       owed
         ? { account: "opening_balance_equity", creditCents: amount, ...dims }
         : { account: "opening_balance_equity", debitCents: amount, ...dims },

@@ -247,7 +247,7 @@ async function Lease({ params }: { params: PageProps<"/app/leases/[id]">["params
                 <Td>{shortDate(p.created_at)}</Td>
                 <Td>{p.method === "ach" ? "ACH" : "Card"}{p.provider === "sandbox" ? " (test)" : ""}</Td>
                 <Td className="tabular-nums">{money(p.amount_cents)}</Td>
-                <Td><Badge tone={p.status === "succeeded" ? "green" : p.status === "pending" ? "amber" : "red"}>{p.status}</Badge></Td>
+                <Td><Badge tone={p.status === "succeeded" ? "green" : p.status === "pending" || p.status === "processing" ? "amber" : "red"}>{p.status}</Badge></Td>
               </tr>
             ))}
           </Table>

@@ -151,5 +151,10 @@ select pg_temp.expect_error($$insert into public.loan_payments (workspace_id, lo
   values ((select ws from fx), '76000000-0000-0000-0000-000000000001', 1, '2026-01-01', 1, 1)$$, 'duplicate key');
 select pg_temp.expect_error($$update public.loan_payments set principal_cents = 0$$, 'permission denied');
 
+-- A login that sent messages can be deleted; the message stays, without its sender.
+reset role;
+select pg_temp.assert_eq((select is_nullable::text from information_schema.columns
+  where table_schema = 'public' and table_name = 'messages' and column_name = 'sender_user_id'), 'YES', 'message sender can be cleared');
+
 rollback;
 \echo 'listings/team tests passed'

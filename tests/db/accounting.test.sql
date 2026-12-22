@@ -75,6 +75,9 @@ set constraints all deferred;
 select pg_temp.assert_eq(
   (select balance_cents from public.gl_account_balances where entity_id = '11000000-0000-0000-0000-000000000001' and system_key = 'accounts_payable'),
   45000::bigint, 'open bill sits in accounts payable');
+select pg_temp.assert_eq(
+  (select count(*)::int from public.vendor_1099_totals where vendor_id = '61000000-0000-0000-0000-000000000001'),
+  0, 'an unpaid bill is not a 1099 payment');
 
 update public.bills set status = 'paid', paid_on = '2026-02-20', payment_entry_id =
   public.post_journal_entry('11000000-0000-0000-0000-000000000001', '2026-02-20', 'bill_payment',
@@ -104,7 +107,7 @@ select pg_temp.assert_eq(
   45000::bigint, 'repairs on the P&L');
 select pg_temp.assert_eq(
   (select paid_cents from public.vendor_1099_totals where vendor_id = '61000000-0000-0000-0000-000000000001' and tax_year = 2026),
-  45000::bigint, 'bill counts toward the vendor 1099');
+  45000::bigint, 'paid bill counts toward the vendor 1099 once');
 select pg_temp.assert_eq(
   (select sum(debit_cents - credit_cents) from public.ledger_lines where entity_id = '11000000-0000-0000-0000-000000000001' and account_code = '1020'),
   470000::numeric, 'bank register for the reserve account');
@@ -128,6 +131,10 @@ select pg_temp.assert_eq((select count(*)::int from public.vendors where id = '6
 update public.vendors set archived_at = now() where id = '61000000-0000-0000-0000-000000000001';
 select pg_temp.assert_eq((select paid_cents from public.vendor_1099_totals where vendor_id = '61000000-0000-0000-0000-000000000001' and tax_year = 2026),
   45000::bigint, 'archived vendor still reports for 1099');
+-- Undoing the payment in January takes it back out in the year it was undone.
+select public.reverse_journal_entry((select payment_entry_id from public.bills where id = '71000000-0000-0000-0000-000000000001'), '2027-01-05');
+select pg_temp.assert_eq((select sum(paid_cents)::bigint from public.vendor_1099_totals where vendor_id = '61000000-0000-0000-0000-000000000001'),
+  0::bigint, 'reversed bill payment nets to zero');
 
 -- Maintenance: owner request, costs as bill and expense, tenant access.
 insert into public.units (id, workspace_id, property_id, label) values

@@ -1,6 +1,6 @@
 # SkipPM runbook
 
-How to run, change and recover SkipPM without Claude. Written December 18, 2026.
+How to run, change and recover SkipPM without Claude. Written December 18, 2026; last checked against the code and the live project December 22, 2026.
 
 ## What it is
 
@@ -42,8 +42,10 @@ Webhooks pointing at this app:
 - Stripe (two destinations, both `https://skippm.com/api/webhooks/stripe`): events from your account, and events from connected accounts.
 - Resend inbound mail: `https://skippm.com/api/webhooks/resend`.
 
-Scheduled jobs (`vercel.json`, times in UTC): `/api/cron/post-charges` daily 11:00 (posts rent and
-recurring charges, safe to re-run), `/api/cron/notifications` daily 12:30.
+Scheduled jobs (`vercel.json`, times in UTC): `/api/cron/post-charges` daily 11:00 (posts rent
+and late fees, safe to re-run), `/api/cron/notifications` daily 12:30 (rent, late, lease-ending,
+deposit and insurance reminders; a missed day is caught up over the next two), `/api/cron/feedback`
+daily 13:00 (Claude triages new feedback, then one digest email to `FEEDBACK_TO`).
 
 ## How to change it
 
@@ -56,24 +58,50 @@ npm run test:db                                   # database tests (needs a loca
 Make changes on a branch and open a pull request. CI must pass. Merging to `main` deploys to
 production.
 
+CI does not run `npm run build`; run it yourself for anything beyond a small change (Vercel also
+builds every pull request).
+
 Database changes are new files in `supabase/migrations/` (never edit an old one). Apply them to the
-live database with `npx supabase db push`, or paste the file into Supabase → SQL Editor and run it.
-Apply the migration before merging code that needs it.
+live database by pasting the file into Supabase → SQL Editor and running it once. Apply the migration
+before merging code that needs it.
+
+Don't run `npx supabase db push` against the live project. The first migrations were applied under
+different version numbers than the file names here, so the command would treat them as missing. The
+tables themselves match (checked December 22, 2026).
 
 Rollback: Vercel → project `project-doors` → Deployments → pick the last good production deployment
 → Promote. Database migrations are not rolled back by this; write a new migration to undo one.
 
+## Going live with real money
+
+Do these together, on launch day:
+1. In Vercel, put in the live Stripe keys and both live webhook secrets, set `STRIPE_ALLOW_LIVE=true`
+   and `STRIPE_CONNECT_ENABLED=true`, and redeploy.
+2. In Supabase → SQL Editor, end test mode. Until this runs, anyone can switch their own plan for free
+   and simulated bank payments work for owners who haven't set up payouts:
+   ```sql
+   update public.workspaces set billing_mode = 'live',
+     stripe_customer_id = null, stripe_subscription_id = null;   -- test-mode ids don't exist in live Stripe
+   update public.entities set stripe_account_id = null, stripe_payouts_ready = false;
+   alter table public.workspaces alter column billing_mode set default 'live';
+   ```
+3. Ask owners who set up payouts or picked a plan in test mode to do it again.
+
+As a backstop, a paid live subscription ends test mode for that owner by itself, and simulated
+payments are refused once an owner's payouts are on.
+
 ## User requests and bugs
 
-Users send feedback from `/feedback` inside the app, and mail to any @skippm.com address is
+Users send feedback from `/feedback` inside the app. Claude sorts each item, and staff review, decide
+and reply at `/admin/feedback` (to add staff, insert their user id into `app_staff`). Mail to any @skippm.com address is
 forwarded to `FEEDBACK_TO`. Server errors are written to Vercel → project → Logs (search by the error
 code a user sees). Once set up, an uptime monitor on https://skippm.com emails and texts Robert if the site is down.
 
 ## If Claude is not available
 
 SkipPM keeps running: sign-ups, the app, rent collection, scheduled jobs and billing do not involve
-Claude. Only the Skip assistant uses AI, and it fails with a friendly message if the AI service is
-down. Then:
+Claude. AI is used for the Skip assistant, drafting listings and templates, and sorting feedback. Each
+fails with a friendly message if the AI service is down, and feedback is still saved. Then:
 1. Read feedback and forwarded mail weekly and reply.
 2. For bugs that block owners or tenants (sign-in, rent payment, ledger), have a Next.js developer fix
    them using the steps above. Share this runbook and the README.
@@ -87,7 +115,8 @@ down. Then:
 | Site down or broken after a deploy | Vercel → Deployments → promote the last good one |
 | Tenant paid but the ledger didn't update | Stripe → Developers → Webhooks → the “Connected accounts” destination: check failed deliveries and resend them |
 | Owner's subscription didn't update | Same, on the “Your account” destination |
-| Payments fail with a live-mode error | Intended until launch: set `STRIPE_ALLOW_LIVE=true` and live keys, then redeploy |
+| Payments fail with a live-mode error | Intended until launch: see “Going live with real money” |
+| An owner sees “Something went wrong saving that” | Vercel → project → Logs, search `action failed:` for the real error |
 | Login or reset emails not arriving | Supabase → Authentication → Emails → SMTP Settings; Resend → Logs; check the hourly email limit under Rate Limits |
 | Nobody can sign in after turning on captcha | Supabase → Authentication → Attack Protection → turn Captcha off, then check both Turnstile keys in Vercel and redeploy before turning it on again |
 | Rent charges missing for the month | Vercel → project → Cron Jobs → run `/api/cron/post-charges` again (safe to re-run) |

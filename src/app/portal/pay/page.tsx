@@ -3,7 +3,7 @@ import { ActionForm } from "@/components/action-form";
 import { Card, Field, Input, PageHeader, Select } from "@/components/ui";
 import { startPayment } from "@/lib/actions/portal";
 import { requireTenant } from "@/lib/auth";
-import { providerStatus } from "@/lib/payments";
+import { canPay, providerStatus } from "@/lib/payments";
 
 export default function PayPage({ searchParams }: PageProps<"/portal/pay">) {
   return (
@@ -19,9 +19,9 @@ export default function PayPage({ searchParams }: PageProps<"/portal/pay">) {
 async function PayForm({ searchParams }: { searchParams: PageProps<"/portal/pay">["searchParams"] }) {
   const { lease } = await searchParams;
   const { leases } = await requireTenant();
-  const active = leases.filter((l) => l.status === "active");
+  const active = leases.filter(canPay);
   const selected = active.find((l) => l.lease_id === lease) ?? active[0];
-  if (!selected) return <Card><p className="text-sm text-zinc-500">You have no active lease to pay.</p></Card>;
+  if (!selected) return <Card><p className="text-sm text-zinc-500">You have nothing to pay right now.</p></Card>;
   const { stripe: stripeOn, connect } = providerStatus();
   return (
     <Card className="max-w-lg">

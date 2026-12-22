@@ -10,7 +10,7 @@ import {
 import { DENIAL_REASONS, STATUS_LABEL, needsAdverseNotice, type ApplicationDetails, type Row } from "@/lib/applications";
 import { requireWorkspace } from "@/lib/auth";
 import { FEATURES } from "@/lib/features";
-import { money, shortDate } from "@/lib/format";
+import { dateTime, money, shortDate } from "@/lib/format";
 import { CHARGE_LABEL, SCREENING_STATUS_LABEL } from "@/lib/screening";
 
 export default function ApplicationPage({ params, searchParams }: PageProps<"/app/applications/[id]">) {
@@ -119,7 +119,7 @@ async function Application({ params, searchParams }: Pick<PageProps<"/app/applic
             )}
           </Card>
           <Card title="Consent">
-            <p className="text-sm">Signed &ldquo;{a.consent_name}&rdquo; on {new Date(a.consent_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}
+            <p className="text-sm">Signed &ldquo;{a.consent_name}&rdquo; on {dateTime(a.consent_at)}
               {a.consent_ip ? ` from ${a.consent_ip}` : ""}. Authorization version {a.consent_version}.</p>
           </Card>
         </div>

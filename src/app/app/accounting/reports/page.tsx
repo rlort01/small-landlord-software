@@ -2,6 +2,7 @@ import { io } from "next/cache";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Button, Card, EmptyState, Field, Input, PageHeader, Select, Table, Td } from "@/components/ui";
+import { isIsoDate } from "@/lib/dates";
 import { money, shortDate, todayIso } from "@/lib/format";
 import { SCHEDULE_E_LINE_LABELS } from "@/lib/ledger/schedule-e";
 import { accountingContext, withEntity } from "../context";
@@ -21,16 +22,14 @@ export default function ReportsPage({ searchParams }: PageProps<"/app/accounting
   );
 }
 
-const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
-
 async function Reports({ searchParams }: { searchParams: PageProps<"/app/accounting/reports">["searchParams"] }) {
   const sp = await searchParams;
   const ctx = await accountingContext(sp.entity);
   if (!ctx.entity) return <NoEntity />;
   await io();
   const today = todayIso();
-  const from = isDate(sp.from) ? sp.from : `${today.slice(0, 4)}-01-01`;
-  const to = isDate(sp.to) ? sp.to : today;
+  const from = isIsoDate(sp.from) ? sp.from : `${today.slice(0, 4)}-01-01`;
+  const to = isIsoDate(sp.to) ? sp.to : today;
   const propertyId = typeof sp.property === "string" && sp.property ? sp.property : null;
   const year = typeof sp.year === "string" && /^\d{4}$/.test(sp.year) ? Number(sp.year) : Number(today.slice(0, 4));
   const entityId = ctx.entity.id;

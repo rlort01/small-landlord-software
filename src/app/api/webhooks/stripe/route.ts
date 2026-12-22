@@ -35,57 +35,63 @@ export async function POST(request: NextRequest) {
       if (obj.metadata?.screening_id) {
         if (obj.payment_status === "paid") {
           const err = await settleScreening(db, obj.metadata.screening_id, String(obj.payment_intent ?? obj.id), obj.livemode === true);
-          if (err) return NextResponse.json({ error: err }, { status: 500 });
+          if (err) return retry(err);
         }
       } else if (obj.metadata?.payment_id && obj.payment_status === "paid") {
         const err = await settleRent(db, obj.metadata.payment_id, String(obj.payment_intent ?? obj.id));
-        if (err) return NextResponse.json({ error: err }, { status: 500 });
+        if (err) return retry(err);
       } else if (obj.metadata?.payment_id) {
         // Bank (ACH) payment authorized; the money arrives in a few business days.
-        await db.from("payments").update({ status: "processing" }).eq("id", obj.metadata.payment_id).eq("status", "pending");
+        const { error } = await db.from("payments").update({ status: "processing" }).eq("id", obj.metadata.payment_id).eq("status", "pending");
+        if (error) return retry(error.message);
       } else if (obj.mode === "subscription" && obj.metadata?.workspace_id) {
         const { error } = await db.from("workspaces").update({
           plan: obj.metadata.plan, billing_interval: obj.metadata.interval === "year" ? "year" : "month",
           subscription_status: "active", stripe_customer_id: String(obj.customer), stripe_subscription_id: String(obj.subscription),
+          // A real (not test) subscription ends test mode for good: no more simulated payments or plan changes.
+          ...(obj.livemode === true ? { billing_mode: "live" } : {}),
         }).eq("id", obj.metadata.workspace_id);
-        if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+        if (error) return retry(error.message);
       }
       break;
     }
     case "checkout.session.async_payment_succeeded": {
       if (obj.metadata?.payment_id) {
         const err = await settleRent(db, obj.metadata.payment_id, String(obj.payment_intent ?? obj.id));
-        if (err) return NextResponse.json({ error: err }, { status: 500 });
+        if (err) return retry(err);
       }
       break;
     }
     case "checkout.session.expired":
     case "checkout.session.async_payment_failed": {
       if (obj.metadata?.screening_id) {
-        await db.from("screening_requests").update({ charge_status: "unpaid", stripe_checkout_id: null })
+        const { error } = await db.from("screening_requests").update({ charge_status: "unpaid", stripe_checkout_id: null })
           .eq("id", obj.metadata.screening_id).eq("charge_status", "pending");
+        if (error) return retry(error.message);
       }
       if (obj.metadata?.payment_id) {
         const failed = event.type === "checkout.session.async_payment_failed";
-        await db.rpc("fail_payment", {
+        const { error } = await db.rpc("fail_payment", {
           p_payment_id: obj.metadata.payment_id,
           p_reason: failed ? "The bank payment didn't go through" : event.type,
           p_status: failed ? "failed" : "canceled",
         });
+        if (error) return retry(error.message);
       }
       break;
     }
     case "account.updated": {
       // An owner's connected account: rent can be paid into it once transfers and payouts are on.
       const account = obj as unknown as ConnectAccount;
-      await db.from("entities").update({ stripe_payouts_ready: connectAccountReady(account) }).eq("stripe_account_id", account.id);
+      const { error } = await db.from("entities").update({ stripe_payouts_ready: connectAccountReady(account) }).eq("stripe_account_id", account.id);
+      if (error) return retry(error.message);
       break;
     }
     case "charge.dispute.created":
     case "charge.dispute.updated":
     case "charge.dispute.closed": {
       const err = await recordDispute(db, obj, event.account ?? null);
-      if (err) return NextResponse.json({ error: err }, { status: 500 });
+      if (err) return retry(err);
       break;
     }
     case "customer.subscription.updated":
@@ -97,11 +103,19 @@ export async function POST(request: NextRequest) {
         current_period_end: periodEnd ? new Date(periodEnd * 1000).toISOString() : null,
       };
       if (obj.metadata?.plan && event.type.endsWith("updated")) update.plan = obj.metadata.plan;
-      await db.from("workspaces").update(update).eq("stripe_subscription_id", obj.id);
+      if (obj.metadata?.interval && event.type.endsWith("updated")) update.billing_interval = obj.metadata.interval === "year" ? "year" : "month";
+      const { error } = await db.from("workspaces").update(update).eq("stripe_subscription_id", obj.id);
+      if (error) return retry(error.message);
       break;
     }
   }
   return NextResponse.json({ received: true });
+}
+
+/** A 500 makes Stripe deliver the event again later. */
+function retry(message: string) {
+  console.error("stripe webhook failed", message);
+  return NextResponse.json({ error: message }, { status: 500 });
 }
 
 /** Settles a rent payment once and sends the receipt the first time. */

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Card, EmptyState } from "@/components/ui";
 import { markNotificationsRead } from "@/lib/actions/portal";
+import { dateTime } from "@/lib/format";
 
 export interface NotificationRow { id: string; title: string; body: string | null; link: string | null; read_at: string | null; created_at: string }
 
@@ -21,7 +22,7 @@ export function NotificationsList({ items }: { items: NotificationRow[] }) {
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">{n.link ? <Link className="hover:underline" href={n.link}>{n.title}</Link> : n.title}</p>
                 {n.body && <p className="text-sm text-zinc-600 dark:text-zinc-400">{n.body}</p>}
-                <p className="text-xs text-zinc-400">{new Date(n.created_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}</p>
+                <p className="text-xs text-zinc-400">{dateTime(n.created_at)}</p>
               </div>
             </li>
           ))}

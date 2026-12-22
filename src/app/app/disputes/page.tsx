@@ -3,6 +3,7 @@ import { ActionForm } from "@/components/action-form";
 import { Badge, Card, EmptyState, PageHeader, Table, Td } from "@/components/ui";
 import { requireWorkspace } from "@/lib/auth";
 import { openStripeDashboard } from "@/lib/actions/payouts";
+import { shortDate } from "@/lib/format";
 
 const STATUS: Record<string, { label: string; tone: "zinc" | "green" | "amber" | "red" }> = {
   warning_needs_response: { label: "Inquiry: respond", tone: "amber" },
@@ -69,7 +70,7 @@ async function DisputeList() {
         const open = d.status === "needs_response" || d.status === "warning_needs_response";
         return (
           <tr key={d.id}>
-            <Td>{new Date(d.created_at).toLocaleDateString("en-US")}</Td>
+            <Td>{shortDate(d.created_at)}</Td>
             <Td>{owner?.name ?? "—"}</Td>
             <Td>{payment?.tenants ? `${payment.tenants.first_name} ${payment.tenants.last_name}` : "—"}</Td>
             <Td>${(Number(d.amount_cents) / 100).toFixed(2)}{payment?.method === "ach" ? " (bank)" : ""}</Td>
@@ -77,7 +78,7 @@ async function DisputeList() {
             <Td>
               <Badge tone={status.tone}>{status.label}</Badge>
               {open && d.evidence_due_by && (
-                <p className="mt-1 text-xs text-zinc-500">Respond by {new Date(d.evidence_due_by).toLocaleDateString("en-US")}</p>
+                <p className="mt-1 text-xs text-zinc-500">Respond by {shortDate(d.evidence_due_by)}</p>
               )}
             </Td>
             <Td className="text-right">

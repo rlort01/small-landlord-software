@@ -18,7 +18,7 @@ export const PLANS = (Object.keys(PLAN_DOOR_LIMITS) as Plan[]).map((plan) => ({
 }));
 
 export function isPlan(v: string | null): v is Plan {
-  return v !== null && v in PLAN_DOOR_LIMITS;
+  return v !== null && Object.hasOwn(PLAN_DOOR_LIMITS, v);
 }
 
 /** The smallest plan that fits a door count, or null if over the top tier. */

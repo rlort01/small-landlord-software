@@ -152,9 +152,20 @@ select pg_temp.expect_error($$delete from public.compliance_acknowledgments$$, '
 reset role;
 select set_config('request.jwt.claim.role', 'service_role', true);
 select public.fail_payment('82000000-0000-0000-0000-000000000001', 'R01 insufficient funds', 'returned');
+select public.fail_payment('82000000-0000-0000-0000-000000000001', 'R01 insufficient funds', 'returned'); -- Stripe may repeat an event
+select pg_temp.assert_eq((select entry_date from public.journal_entries where source_type = 'payment' and source_id = '82000000-0000-0000-0000-000000000001'),
+  (now() at time zone 'America/New_York')::date, 'online payment is dated in the business time zone');
+
+-- Once the owner takes real payments, nobody can settle a simulated one.
+update public.entities set stripe_account_id = 'acct_test', stripe_payouts_ready = true where id = '12000000-0000-0000-0000-000000000001';
 select set_config('request.jwt.claim.role', '', true);
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000002b2', true);
 select pg_temp.assert_eq((select balance_due_cents from public.my_leases()), 150000::bigint, 'returned payment restores balance');
+insert into public.payments (id, workspace_id, lease_id, tenant_id, amount_cents, method)
+values ('82000000-0000-0000-0000-000000000003', (select ws from fx), '52000000-0000-0000-0000-000000000001',
+        '42000000-0000-0000-0000-000000000001', 150000, 'ach');
+select pg_temp.expect_error($$select public.settle_payment('82000000-0000-0000-0000-000000000003')$$, 'not allowed');
+select pg_temp.assert_eq((select balance_due_cents from public.my_leases()), 150000::bigint, 'a simulated payment changes nothing');
 
 rollback;

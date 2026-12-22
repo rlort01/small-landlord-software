@@ -4,7 +4,9 @@ import { isServedState, notServedMessage } from "@/lib/launch-states";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { requireWorkspace } from "@/lib/auth";
-import { type ActionState, FormError, dollars, handle, integer, isoDate, requiredText, text, uuid } from "@/lib/forms";
+import { type ActionState, FormError, dollars, handle, integer, isoDate, requiredText, roomCount, text, uuid } from "@/lib/forms";
+import { BUSINESS_TIME_ZONE } from "@/lib/format";
+import { localToUtc } from "@/lib/listings";
 import { appUrl, sendEmail } from "@/lib/integrations/email";
 import { PRODUCT_NAME } from "@/lib/config";
 
@@ -99,17 +101,10 @@ export async function updateUnitDetails(_prev: ActionState, form: FormData): Pro
   return handle(async () => {
     const { supabase } = await requireWorkspace();
     const id = uuid(form, "id", { required: true })!;
-    const num = (name: string) => {
-      const v = text(form, name, { max: 6 });
-      if (v === null) return null;
-      const n = Number(v);
-      if (!Number.isFinite(n) || n < 0 || n > 50 || Math.round(n * 2) !== n * 2) throw new FormError("Beds and baths must be whole or half numbers");
-      return n;
-    };
     const { error } = await supabase.from("units").update({
       label: requiredText(form, "label", 50),
-      bedrooms: num("bedrooms"),
-      bathrooms: num("bathrooms"),
+      bedrooms: roomCount(form, "bedrooms"),
+      bathrooms: roomCount(form, "bathrooms"),
       square_feet: optionalInt(form, "square_feet", 1, 1_000_000),
       market_rent_cents: dollars(form, "market_rent", { allowZero: true }),
       notes: text(form, "notes", { max: 4000 }),
@@ -314,13 +309,14 @@ export async function logCommunication(_prev: ActionState, form: FormData): Prom
     const propertyId = uuid(form, "property_id");
     if (!tenantId && !propertyId) throw new FormError("Choose a tenant or property");
     const when = text(form, "occurred_at", { max: 20 });
+    if (when && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(when)) throw new FormError("Enter a valid date and time");
     const { error } = await supabase.from("communications").insert({
       workspace_id: workspace.id, tenant_id: tenantId, property_id: propertyId,
       channel: oneOf(form, "channel", ["call", "email", "text", "letter", "in_person", "portal", "other"], "call"),
       direction: oneOf(form, "direction", ["inbound", "outbound"], "outbound"),
       subject: text(form, "subject", { max: 200 }),
       body: text(form, "body", { max: 8000 }),
-      occurred_at: when ? new Date(when).toISOString() : new Date().toISOString(),
+      occurred_at: when ? localToUtc(when, BUSINESS_TIME_ZONE) : new Date().toISOString(),
     });
     if (error) throw error;
     if (tenantId) revalidatePath(`/app/tenants/${tenantId}`);

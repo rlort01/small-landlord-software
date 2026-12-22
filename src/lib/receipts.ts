@@ -29,7 +29,7 @@ export async function sendPaymentReceipt(db: SupabaseClient, paymentId: string):
       `Date: ${date}`,
       `For: ${u.properties.name} · ${u.label}`,
       `Amount applied to your balance: ${money(p.amount_cents)}`,
-      ...(Number(p.fee_cents) ? [`Card fee: ${money(p.fee_cents)}`, `Total charged: ${money(Number(p.amount_cents) + Number(p.fee_cents))}`] : []),
+      ...(Number(p.fee_cents) ? [`${p.method === "ach" ? "Bank fee" : "Card fee"}: ${money(p.fee_cents)}`, `Total charged: ${money(Number(p.amount_cents) + Number(p.fee_cents))}`] : []),
       `Method: ${p.method === "ach" ? "Bank transfer (ACH)" : "Card"}`, "",
       `View or print this receipt: ${appUrl()}/portal/receipts/${p.id}`, "",
       PRODUCT_NAME,

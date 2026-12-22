@@ -192,6 +192,9 @@ export async function endLease(_prev: ActionState, form: FormData): Promise<Acti
     const { supabase } = await requireWorkspace();
     const leaseId = uuid(form, "lease_id", { required: true })!;
     const moveOut = isoDate(form, "move_out_date", { required: true })!;
+    const { data: lease } = await supabase.from("leases").select("start_date").eq("id", leaseId).maybeSingle();
+    if (!lease) throw new FormError("Lease not found");
+    if (moveOut < lease.start_date) throw new FormError("Move-out date must be on or after the lease start date");
     const { data: open } = await supabase.from("lease_documents").select("id").eq("lease_id", leaseId).eq("status", "sent");
     const { error } = await supabase.from("leases")
       .update({ status: "ended", ended_at: moveOut, move_out_date: moveOut }).eq("id", leaseId).eq("status", "active");
