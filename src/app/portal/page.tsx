@@ -16,15 +16,17 @@ export default function PortalHome({ searchParams }: PageProps<"/portal">) {
 async function Home({ searchParams }: { searchParams: PageProps<"/portal">["searchParams"] }) {
   const { paid } = await searchParams;
   const { supabase, tenants, leases } = await requireTenant();
+  const timeZone = leases[0]?.time_zone;
   const ids = leases.map((l) => l.lease_id);
-  const [{ data: ledger }, { data: payments }] = ids.length
+  const [{ data: ledger }, { data: payments }, { data: autopays }] = ids.length
     ? await Promise.all([
         supabase.from("lease_ledger").select("lease_id, journal_entry_id, entry_date, description, charge_cents, payment_cents, balance_cents")
-          .in("lease_id", ids).order("entry_date", { ascending: false }).limit(60),
+          .in("lease_id", ids).order("entry_date", { ascending: false }).order("created_at", { ascending: false }).order("line_id", { ascending: false }).limit(60),
         supabase.from("payments").select("id, lease_id, amount_cents, fee_cents, method, status, created_at, failure_reason")
           .in("lease_id", ids).order("created_at", { ascending: false }).limit(20),
+        supabase.from("autopay_enrollments").select("lease_id, method").in("lease_id", ids).eq("status", "active"),
       ])
-    : [{ data: [] }, { data: [] }];
+    : [{ data: [] }, { data: [] }, { data: [] }];
 
   return (
     <>
@@ -48,12 +50,12 @@ async function Home({ searchParams }: { searchParams: PageProps<"/portal">["sear
             <div className="grid gap-4 sm:grid-cols-3">
               <Stat label="Balance due" value={money(Math.max(0, l.balance_due_cents))}
                 hint={l.balance_due_cents < 0 ? `${money(-l.balance_due_cents)} credit` : undefined} />
-              <Stat label="Monthly rent" value={money(l.rent_cents)} hint={`Due on day ${l.rent_due_day}`} />
+              <Stat label="Monthly rent" value={money(l.rent_cents)} hint={`Due on day ${l.rent_due_day}${autopays?.some((a) => a.lease_id === l.lease_id) ? ". Autopay is on" : ""}`} />
               <Stat label="Deposit held" value={money(l.deposit_held_cents)} hint={`Lease ${shortDate(l.start_date)} – ${l.end_date ? shortDate(l.end_date) : "month to month"}`} />
             </div>
             {canPay(l) && (
               <div className="flex gap-3">
-                <ButtonLink href={`/portal/pay?lease=${l.lease_id}`}>Pay now</ButtonLink>
+                <ButtonLink href={`/portal/pay?lease=${l.lease_id}`}>{l.status === "active" ? "Pay now or set up autopay" : "Pay now"}</ButtonLink>
                 {l.status === "active" && <ButtonLink variant="secondary" href={`/portal/maintenance?lease=${l.lease_id}`}>Request maintenance</ButtonLink>}
               </div>
             )}
@@ -62,7 +64,7 @@ async function Home({ searchParams }: { searchParams: PageProps<"/portal">["sear
                 <Table head={["Date", "Method", "Amount", "Status"]}>
                   {pays.map((p) => (
                     <tr key={p.id}>
-                      <Td>{shortDate(p.created_at)}</Td>
+                      <Td>{shortDate(p.created_at, timeZone)}</Td>
                       <Td>{p.method === "ach" ? "Bank (ACH)" : "Card"}</Td>
                       <Td className="tabular-nums">{money(p.amount_cents)}{p.fee_cents ? ` + ${money(p.fee_cents)} fee` : ""}</Td>
                       <Td><Badge tone={p.status === "succeeded" ? "green" : p.status === "pending" || p.status === "processing" ? "amber" : "red"}>{p.status}</Badge>

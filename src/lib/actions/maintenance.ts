@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { requireWorkspace } from "@/lib/auth";
+import { requireWriter } from "@/lib/auth";
 import { type ActionState, FormError, dollars, handle, isoDate, requiredText, text, uuid } from "@/lib/forms";
 import { todayIso } from "@/lib/format";
 import { account } from "@/lib/ledger/accounts-db";
@@ -24,7 +24,7 @@ function refresh(id?: string) {
 
 export async function createRequest(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const unitId = uuid(form, "unit_id");
     let propertyId = uuid(form, "property_id");
     let leaseId: string | null = null;
@@ -58,10 +58,10 @@ export async function createRequest(_prev: ActionState, form: FormData): Promise
 
 export async function updateRequest(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     const status = pick(text(form, "status"), STATUSES, "new") as string;
-    const completedOn = status === "completed" ? isoDate(form, "completed_on") ?? todayIso() : null;
+    const completedOn = status === "completed" ? isoDate(form, "completed_on") ?? todayIso(workspace.time_zone) : null;
     const { error } = await supabase.from("maintenance_requests").update({
       status,
       priority: pick(text(form, "priority"), PRIORITIES, "normal"),
@@ -77,7 +77,7 @@ export async function updateRequest(_prev: ActionState, form: FormData): Promise
   });
 }
 
-async function addNote(supabase: Awaited<ReturnType<typeof requireWorkspace>>["supabase"], requestId: string, body: string, visible: boolean) {
+async function addNote(supabase: Awaited<ReturnType<typeof requireWriter>>["supabase"], requestId: string, body: string, visible: boolean) {
   const { data: req } = await supabase.from("maintenance_requests").select("workspace_id").eq("id", requestId).maybeSingle();
   if (!req) throw new FormError("That request no longer exists.");
   const { error } = await supabase.from("maintenance_updates")
@@ -87,7 +87,7 @@ async function addNote(supabase: Awaited<ReturnType<typeof requireWorkspace>>["s
 
 export async function addUpdate(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     await addNote(supabase, id, requiredText(form, "note", 4000), form.get("visible_to_tenant") === "on");
     refresh(id);
@@ -98,7 +98,7 @@ export async function addUpdate(_prev: ActionState, form: FormData): Promise<Act
 /** Registers photos the browser already uploaded to storage under this request's folder. */
 export async function addPhotos(requestId: string, paths: string[]): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const prefix = `${workspace.id}/${requestId}/`;
     if (!paths.length || paths.length > 20 || paths.some((p) => !p.startsWith(prefix) || p.includes(".."))) {
       throw new FormError("Those photos could not be saved.");
@@ -114,7 +114,7 @@ export async function addPhotos(requestId: string, paths: string[]): Promise<Act
 /** Records what the job cost: paid now from a bank account, or entered as a bill to pay later. */
 export async function recordCost(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     const { data: req } = await supabase.from("maintenance_requests")
       .select("id, entity_id, property_id, unit_id, vendor_id, title, vendors(name)").eq("id", id).maybeSingle();

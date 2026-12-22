@@ -18,14 +18,18 @@ export async function POST(request: Request) {
 
   // The mode must match what this person actually is.
   let firstName: string | null = null;
+  let timeZone: string | undefined;
   if (mode === "owner") {
-    const { count } = await supabase.from("workspaces").select("id", { count: "exact", head: true });
-    if (!count) return NextResponse.json({ error: "Not available." }, { status: 403 });
+    const { data: workspace } = await supabase.from("workspaces").select("time_zone").order("created_at").limit(1).maybeSingle();
+    if (!workspace) return NextResponse.json({ error: "Not available." }, { status: 403 });
+    timeZone = workspace.time_zone;
   } else {
     await supabase.rpc("claim_tenant_access");
     const { data: tenants } = await supabase.from("tenants").select("first_name").eq("user_id", user.id).limit(1);
     if (!tenants?.length) return NextResponse.json({ error: "Not available." }, { status: 403 });
     firstName = tenants[0].first_name;
+    const { data: leases } = await supabase.rpc("my_leases");
+    timeZone = (leases as { time_zone: string }[] | null)?.[0]?.time_zone;
   }
 
   // Daily cap per person (SKIP_DAILY_LIMIT, default 40). If the counter isn't
@@ -41,7 +45,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const reply = await askSkip({ mode, supabase, history, today: todayIso(), firstName });
+    const reply = await askSkip({ mode, supabase, history, today: todayIso(timeZone), firstName });
     return NextResponse.json({ reply });
   } catch (e) {
     if (e instanceof SkipUnavailable) {

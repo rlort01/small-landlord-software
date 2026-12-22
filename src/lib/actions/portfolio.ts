@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { requireUser, requireWorkspace } from "@/lib/auth";
+import { requireUser, requireWriter } from "@/lib/auth";
 import { isServedState, notServedMessage } from "@/lib/launch-states";
 import { type ActionState, FormError, dollars, handle, integer, isoDate, requiredText, roomCount, text, uuid } from "@/lib/forms";
 
@@ -59,7 +59,7 @@ export async function completeOnboarding(_prev: ActionState, form: FormData): Pr
 
 export async function createEntity(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const { error } = await supabase.from("entities").insert({
       workspace_id: workspace.id,
       name: requiredText(form, "name", 100),
@@ -73,7 +73,7 @@ export async function createEntity(_prev: ActionState, form: FormData): Promise<
 
 export async function createProperty(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const propertyType = oneOf(text(form, "property_type"), PROPERTY_TYPES, "single_family");
     const address1 = requiredText(form, "address_line1", 150);
     const { data, error } = await supabase
@@ -115,7 +115,7 @@ export async function createProperty(_prev: ActionState, form: FormData): Promis
 
 export async function createUnit(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const propertyId = uuid(form, "property_id", { required: true })!;
     const { error } = await supabase.from("units").insert({
       workspace_id: workspace.id,
@@ -133,7 +133,7 @@ export async function createUnit(_prev: ActionState, form: FormData): Promise<Ac
 
 export async function createTenant(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const { error } = await supabase.from("tenants").insert({
       workspace_id: workspace.id,
       first_name: requiredText(form, "first_name", 80),
@@ -154,7 +154,7 @@ export async function createTenant(_prev: ActionState, form: FormData): Promise<
  */
 export async function removeUnit(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const unitId = uuid(form, "id", { required: true })!;
     const { data: unit, error: unitError } = await supabase
       .from("units").select("id, property_id").eq("id", unitId).maybeSingle();
@@ -188,7 +188,7 @@ export async function removeUnit(_prev: ActionState, form: FormData): Promise<Ac
 /** Bring an archived unit back under management (counts toward the door limit again). */
 export async function restoreUnit(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const unitId = uuid(form, "id", { required: true })!;
     const { data, error } = await supabase
       .from("units").update({ archived_at: null }).eq("id", unitId).select("property_id").maybeSingle();
@@ -208,7 +208,7 @@ export async function restoreUnit(_prev: ActionState, form: FormData): Promise<A
  */
 export async function removeEntity(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const entityId = uuid(form, "id", { required: true })!;
     const { data: props, error: propsError } = await supabase
       .from("properties").select("id, units(id, leases(id))").eq("entity_id", entityId);
@@ -239,7 +239,7 @@ export async function removeEntity(_prev: ActionState, form: FormData): Promise<
 /** Bring an archived entity back, with the properties and units archived along with it. */
 export async function restoreEntity(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const entityId = uuid(form, "id", { required: true })!;
     const { data, error } = await supabase
       .from("entities").update({ archived_at: null }).eq("id", entityId).select("id").maybeSingle();

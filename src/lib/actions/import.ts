@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireWorkspace } from "@/lib/auth";
+import { requireWriter } from "@/lib/auth";
 import { FormError, errorMessage, friendlyDbError } from "@/lib/forms";
 import { parseCsv } from "@/lib/import/csv";
 import { type ColumnMapping, IMPORT_FIELDS, type ImportRow, normalizeRows, propertyKey } from "@/lib/import/mapping";
@@ -48,7 +48,7 @@ export async function runImport(input: ImportInput): Promise<ImportOutcome> {
 }
 
 async function importRows(input: ImportInput): Promise<ImportOutcome> {
-  const { supabase, workspace } = await requireWorkspace();
+  const { supabase, workspace } = await requireWriter();
   if (typeof input.csv !== "string" || !input.csv.trim()) throw new FormError("Choose a CSV file");
   if (input.csv.length > MAX_BYTES) throw new FormError("That file is over 2 MB. Split it into smaller files.");
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(input.billingMonth ?? "")) throw new FormError("Choose the first month SkipPM should bill");
@@ -218,6 +218,6 @@ async function importRows(input: ImportInput): Promise<ImportOutcome> {
     } else if (l.balanceCents !== 0) {
       notes.push(`Row ${r.line}: the balance column was ignored because the lease starts in or after the first billing month`);
     }
-    await syncLease(supabase, lease.id as string, todayIso());
+    await syncLease(supabase, lease.id as string, todayIso(workspace.time_zone));
   }
 }

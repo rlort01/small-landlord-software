@@ -88,7 +88,7 @@ async function Property({ params, searchParams }: PageProps<"/app/properties/[id
                 {archived.map((a) => (
                   <tr key={a.id}>
                     <Td className="text-zinc-500"><Link className="hover:underline" href={`/app/units/${a.id}`}>{a.label}</Link></Td>
-                    <Td className="text-zinc-500">{shortDate(a.archived_at as string)}</Td>
+                    <Td className="text-zinc-500">{shortDate(a.archived_at as string, workspace.time_zone)}</Td>
                     <Td className="text-right"><RestoreButton action={restoreUnit} id={a.id} /></Td>
                   </tr>
                 ))}
@@ -111,12 +111,12 @@ async function Property({ params, searchParams }: PageProps<"/app/properties/[id
       <div className="mt-6 space-y-6">
         <PropertyDetailsCard p={property as unknown as PropertyRow} />
         <div className="grid gap-6 lg:grid-cols-2">
-          <DocumentsCard supabase={supabase} workspaceId={workspace.id} scope={{ propertyId: property.id }} title="Photos" photos />
-          <DocumentsCard supabase={supabase} workspaceId={workspace.id} scope={{ propertyId: property.id }} />
+          <DocumentsCard supabase={supabase} workspace={workspace} scope={{ propertyId: property.id }} title="Photos" photos />
+          <DocumentsCard supabase={supabase} workspace={workspace} scope={{ propertyId: property.id }} />
         </div>
         <InspectionsCard supabase={supabase} propertyId={property.id} />
         <UtilitiesCard supabase={supabase} propertyId={property.id} units={unitOptions} />
-        <AssetsCard supabase={supabase} propertyId={property.id} units={unitOptions} />
+        <AssetsCard timeZone={workspace.time_zone} supabase={supabase} propertyId={property.id} units={unitOptions} />
         <AccessCard supabase={supabase} propertyId={property.id} units={unitOptions} />
       </div>
     </>

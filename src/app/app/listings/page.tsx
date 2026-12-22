@@ -26,7 +26,7 @@ const listingTone = (s: string) => (s === "published" ? "green" : s === "closed"
 const STATUS: Record<string, string> = { draft: "Draft", published: "Live", closed: "Closed" };
 
 async function ListingList() {
-  const { supabase } = await requireWorkspace();
+  const { supabase, workspace } = await requireWorkspace();
   const { data, error } = await supabase.from("listings")
     .select("id, title, status, rent_cents, created_at, published_at, units(label), properties(name), listing_leads(id, status)")
     .order("created_at", { ascending: false });
@@ -39,7 +39,7 @@ async function ListingList() {
         return (
           <tr key={l.id}>
             <Td><Link href={`/app/listings/${l.id}`} className="font-medium hover:underline">{l.title}</Link>
-              <div className="text-xs text-zinc-500">{l.published_at ? `Live since ${shortDate(l.published_at)}` : `Created ${shortDate(l.created_at)}`}</div></Td>
+              <div className="text-xs text-zinc-500">{l.published_at ? `Live since ${shortDate(l.published_at, workspace.time_zone)}` : `Created ${shortDate(l.created_at, workspace.time_zone)}`}</div></Td>
             <Td>{(l.properties as unknown as { name: string }).name} · {(l.units as unknown as { label: string }).label}</Td>
             <Td>{money(l.rent_cents)}</Td>
             <Td>{leads.length}{fresh ? <span className="ml-1"><Badge tone="amber">{fresh} new</Badge></span> : null}</Td>

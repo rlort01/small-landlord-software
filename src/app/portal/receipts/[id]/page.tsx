@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Card, PageHeader } from "@/components/ui";
 import { requireTenant } from "@/lib/auth";
-import { money } from "@/lib/format";
+import { money, shortDate } from "@/lib/format";
 import { receiptNumber } from "@/lib/receipts";
 
 export default function ReceiptPage({ params }: PageProps<"/portal/receipts/[id]">) {
@@ -23,7 +23,7 @@ async function Receipt({ params }: { params: PageProps<"/portal/receipts/[id]">[
   if (!p) notFound();
   const lease = leases.find((l) => l.lease_id === p.lease_id);
   const t = p.tenants as unknown as { first_name: string; last_name: string } | null;
-  const date = new Date(p.settled_at ?? p.created_at).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "America/New_York" });
+  const date = shortDate(p.settled_at ?? p.created_at, lease?.time_zone);
   return (
     <>
       <PageHeader title="Payment receipt" description={`Receipt #${receiptNumber(p.id)}`} />

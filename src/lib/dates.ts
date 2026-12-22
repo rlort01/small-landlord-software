@@ -43,3 +43,15 @@ export function makeDate(year: number, month1: number, day: number): IsoDate {
 export function nextMonth(year: number, month1: number): [number, number] {
   return month1 === 12 ? [year + 1, 1] : [year, month1 + 1];
 }
+
+/** The last day of a date's month. */
+export function endOfMonth(d: IsoDate): IsoDate {
+  const [y, m] = d.split("-").map(Number);
+  return makeDate(y, m, daysInMonth(y, m));
+}
+
+/** The first day of the month after a date. */
+export function startOfNextMonth(d: IsoDate): IsoDate {
+  const [y, m] = d.split("-").map(Number);
+  return makeDate(...nextMonth(y, m), 1);
+}

@@ -1,12 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireTenant, requireWorkspace } from "@/lib/auth";
+import { requireTenant, requireWriter } from "@/lib/auth";
 import { type ActionState, FormError, handle, requiredText, uuid } from "@/lib/forms";
 
 export async function sendOwnerMessage(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const tenantId = uuid(form, "tenant_id", { required: true })!;
     const body = requiredText(form, "body", 5000);
     const { error } = await supabase.from("messages").insert({ workspace_id: workspace.id, tenant_id: tenantId, sender: "owner", body });

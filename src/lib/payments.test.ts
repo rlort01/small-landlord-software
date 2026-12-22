@@ -33,7 +33,8 @@ describe("payments", () => {
 
 describe("billing", () => {
   it("picks the smallest plan for a door count", () => {
-    expect(planForDoors(1)).toBe("solo");
+    expect(planForDoors(1)).toBe("free");
+    expect(planForDoors(2)).toBe("solo");
     expect(planForDoors(4)).toBe("starter");
     expect(planForDoors(11)).toBe("growth");
     expect(planForDoors(50)).toBe("portfolio");

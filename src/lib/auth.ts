@@ -1,5 +1,7 @@
-import type { Plan } from "./plans";
 import "server-only";
+import { type BillingState, isCurrent } from "./billing";
+import { FormError } from "./forms";
+import type { Plan } from "./plans";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
@@ -17,6 +19,8 @@ export interface Workspace {
   id: string;
   name: string;
   plan: Plan;
+  /** The account's time zone; pass it to todayIso, dateTime and shortDate. */
+  time_zone: string;
 }
 
 /** The user's workspace, or a redirect to onboarding if they have none yet. */
@@ -24,10 +28,10 @@ export async function requireWorkspace() {
   const { supabase, user } = await requireUser();
   const { data, error } = await supabase
     .from("workspaces")
-    .select("id, name, plan")
+    .select("id, name, plan, time_zone, billing_mode, subscription_status, trial_ends_at")
     .order("created_at")
     .limit(1)
-    .maybeSingle<Workspace>();
+    .maybeSingle<Workspace & BillingState>();
   if (error) throw new Error(error.message);
   if (!data) {
     // Tenants have no workspace of their own; send them to the portal.
@@ -35,6 +39,24 @@ export async function requireWorkspace() {
     redirect("/onboarding");
   }
   return { supabase, user, workspace: data };
+}
+
+/**
+ * For actions that change the account's records. The database blocks viewers and
+ * lapsed accounts too, but a blocked update there just changes nothing; this
+ * says why.
+ */
+export async function requireWriter() {
+  const ctx = await requireWorkspace();
+  if (!isCurrent(ctx.workspace)) {
+    throw new FormError(ctx.workspace.subscription_status === "trialing"
+      ? "Your free trial has ended. Your records are safe; an owner can choose a plan under Billing to keep making changes."
+      : "Your plan has ended. Your records are safe; an owner can choose a plan under Billing to keep making changes.");
+  }
+  const { data } = await ctx.supabase.from("workspace_members").select("role")
+    .eq("workspace_id", ctx.workspace.id).eq("user_id", ctx.user.id).maybeSingle();
+  if (data?.role === "viewer") throw new FormError("You have view-only access. Ask an owner to change your role.");
+  return ctx;
 }
 
 /** Whether the signed-in user is an owner of the workspace. Billing is for owners only. */
@@ -69,6 +91,7 @@ export interface TenantLease {
   balance_due_cents: number;
   deposit_held_cents: number;
   payments_mode: "sandbox" | "live";
+  time_zone: string;
 }
 
 /** The signed-in tenant's records and leases, or a redirect for anyone else. */

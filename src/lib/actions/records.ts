@@ -3,9 +3,8 @@
 import { isServedState, notServedMessage } from "@/lib/launch-states";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { requireWorkspace } from "@/lib/auth";
+import { requireWriter } from "@/lib/auth";
 import { type ActionState, FormError, dollars, handle, integer, isoDate, requiredText, roomCount, text, uuid } from "@/lib/forms";
-import { BUSINESS_TIME_ZONE } from "@/lib/format";
 import { localToUtc } from "@/lib/listings";
 import { appUrl, sendEmail } from "@/lib/integrations/email";
 import { PRODUCT_NAME } from "@/lib/config";
@@ -42,7 +41,7 @@ function last4(form: FormData, name: string, pattern: RegExp, label: string): st
 
 async function removeFrom(table: string, form: FormData, path: string): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     const { error } = await supabase.from(table).delete().eq("id", id);
     if (error) throw error;
@@ -56,7 +55,7 @@ async function removeFrom(table: string, form: FormData, path: string): Promise<
 // ---------------------------------------------------------------------------
 export async function updatePropertyDetails(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     const state = requiredText(form, "state", 2).toUpperCase();
     if (!/^[A-Z]{2}$/.test(state)) throw new FormError("State must be a two-letter code");
@@ -99,7 +98,7 @@ export async function updatePropertyDetails(_prev: ActionState, form: FormData):
 
 export async function updateUnitDetails(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     const { error } = await supabase.from("units").update({
       label: requiredText(form, "label", 50),
@@ -117,7 +116,7 @@ export async function updateUnitDetails(_prev: ActionState, form: FormData): Pro
 
 export async function addUtility(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const propertyId = uuid(form, "property_id", { required: true })!;
     const { error } = await supabase.from("property_utilities").insert({
       workspace_id: workspace.id,
@@ -138,7 +137,7 @@ export async function removeUtility(_prev: ActionState, form: FormData) { return
 
 export async function addAsset(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const propertyId = uuid(form, "property_id", { required: true })!;
     const { error } = await supabase.from("property_assets").insert({
       workspace_id: workspace.id,
@@ -163,7 +162,7 @@ export async function removeAsset(_prev: ActionState, form: FormData) { return r
 
 export async function addAccess(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const propertyId = uuid(form, "property_id", { required: true })!;
     const { error } = await supabase.from("property_access").insert({
       workspace_id: workspace.id,
@@ -185,7 +184,7 @@ export async function removeAccess(_prev: ActionState, form: FormData) { return 
 // ---------------------------------------------------------------------------
 export async function updateTenantDetails(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     const idType = oneOf(form, "id_type", ["ssn", "itin", "drivers_license", "passport", "other"], null);
     const { error } = await supabase.from("tenants").update({
@@ -217,7 +216,7 @@ export async function updateTenantDetails(_prev: ActionState, form: FormData): P
 
 export async function addVehicle(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const tenantId = uuid(form, "tenant_id", { required: true })!;
     const plateState = text(form, "plate_state", { max: 2 })?.toUpperCase() ?? null;
     if (plateState && !/^[A-Z]{2}$/.test(plateState)) throw new FormError("Plate state must be a two-letter code");
@@ -237,7 +236,7 @@ export async function removeVehicle(_prev: ActionState, form: FormData) { return
 
 export async function addPet(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const tenantId = uuid(form, "tenant_id", { required: true })!;
     const weight = text(form, "weight_lbs", { max: 6 });
     if (weight !== null && !(Number(weight) >= 0 && Number(weight) < 1000)) throw new FormError("Weight must be a number of pounds");
@@ -260,7 +259,7 @@ export async function removePet(_prev: ActionState, form: FormData) { return rem
 
 export async function addOccupant(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const leaseId = uuid(form, "lease_id", { required: true })!;
     const { error } = await supabase.from("lease_occupants").insert({
       workspace_id: workspace.id, lease_id: leaseId,
@@ -278,7 +277,7 @@ export async function removeOccupant(_prev: ActionState, form: FormData) { retur
 /** Adds an existing or new tenant to a lease as a co-tenant. */
 export async function addCoTenant(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const leaseId = uuid(form, "lease_id", { required: true })!;
     let tenantId = uuid(form, "tenant_id");
     if (!tenantId) {
@@ -304,7 +303,7 @@ export async function addCoTenant(_prev: ActionState, form: FormData): Promise<A
 
 export async function logCommunication(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const tenantId = uuid(form, "tenant_id");
     const propertyId = uuid(form, "property_id");
     if (!tenantId && !propertyId) throw new FormError("Choose a tenant or property");
@@ -316,7 +315,7 @@ export async function logCommunication(_prev: ActionState, form: FormData): Prom
       direction: oneOf(form, "direction", ["inbound", "outbound"], "outbound"),
       subject: text(form, "subject", { max: 200 }),
       body: text(form, "body", { max: 8000 }),
-      occurred_at: when ? localToUtc(when, BUSINESS_TIME_ZONE) : new Date().toISOString(),
+      occurred_at: when ? localToUtc(when, workspace.time_zone) : new Date().toISOString(),
     });
     if (error) throw error;
     if (tenantId) revalidatePath(`/app/tenants/${tenantId}`);
@@ -327,7 +326,7 @@ export async function logCommunication(_prev: ActionState, form: FormData): Prom
 /** Emails the tenant a link to the portal (or returns the link to share when email isn't set up). */
 export async function inviteToPortal(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const tenantId = uuid(form, "tenant_id", { required: true })!;
     const { data: t } = await supabase.from("tenants").select("id, first_name, email").eq("id", tenantId).maybeSingle();
     if (!t) throw new FormError("Tenant not found");
@@ -356,7 +355,7 @@ export async function recordDocuments(input: {
   category: string; visibleToTenant: boolean;
 }): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     if (!(DOC_CATEGORIES as readonly string[]).includes(input.category)) throw new FormError("Choose a valid category");
     const prefix = `${workspace.id}/`;
     if (!input.files.length || input.files.length > 20 || input.files.some((f) => !f.path.startsWith(prefix) || f.path.includes(".."))) {
@@ -378,7 +377,7 @@ export async function recordDocuments(input: {
 
 export async function removeDocument(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     const { data: doc } = await supabase.from("documents").select("storage_path").eq("id", id).maybeSingle();
     if (!doc) throw new FormError("Document not found");
@@ -392,7 +391,7 @@ export async function removeDocument(_prev: ActionState, form: FormData): Promis
 
 export async function toggleDocumentSharing(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     const { data: doc } = await supabase.from("documents").select("visible_to_tenant").eq("id", id).maybeSingle();
     if (!doc) throw new FormError("Document not found");

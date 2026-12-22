@@ -100,8 +100,8 @@ async function Unit({ params }: { params: PageProps<"/app/units/[id]">["params"]
           </ActionForm>
         </Card>
         <div className="space-y-6">
-          <DocumentsCard supabase={supabase} workspaceId={workspace.id} scope={{ unitId: unit.id }} title="Photos" photos />
-          <DocumentsCard supabase={supabase} workspaceId={workspace.id} scope={{ unitId: unit.id }} />
+          <DocumentsCard supabase={supabase} workspace={workspace} scope={{ unitId: unit.id }} title="Photos" photos />
+          <DocumentsCard supabase={supabase} workspace={workspace} scope={{ unitId: unit.id }} />
           <InspectionsCard supabase={supabase} propertyId={unit.property_id} unitId={unit.id} />
         </div>
       </div>

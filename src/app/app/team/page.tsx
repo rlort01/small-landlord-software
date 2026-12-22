@@ -46,7 +46,7 @@ async function Team() {
                     </ActionForm>
                   ) : <Badge tone={m.role === "owner" ? "green" : "zinc"}>{ROLE_LABEL[m.role] ?? m.role}</Badge>}
                 </Td>
-                <Td>{shortDate(m.created_at)}</Td>
+                <Td>{shortDate(m.created_at, workspace.time_zone)}</Td>
                 <Td>{isOwner && m.user_id !== user.id && <SmallActionButton action={removeMember} id={m.user_id} label="Remove" />}</Td>
               </tr>
             ))}
@@ -57,7 +57,7 @@ async function Team() {
             <ul className="space-y-2 text-sm">
               {invites.map((i) => (
                 <li key={i.id} className="flex items-center justify-between gap-3">
-                  <span>{i.email} · {ROLE_LABEL[i.role]} <span className="text-xs text-zinc-500">· expires {shortDate(i.expires_at)}</span></span>
+                  <span>{i.email} · {ROLE_LABEL[i.role]} <span className="text-xs text-zinc-500">· expires {shortDate(i.expires_at, workspace.time_zone)}</span></span>
                   <SmallActionButton action={revokeInvite} id={i.id} label="Cancel" />
                 </li>
               ))}

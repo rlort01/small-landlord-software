@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireWorkspace } from "@/lib/auth";
+import { requireWriter } from "@/lib/auth";
 import { type ActionState, FormError, dollars, handle, isoDate, requiredText, text, uuid } from "@/lib/forms";
 import { postEntry } from "@/lib/ledger/post";
 import { type Supabase, account } from "@/lib/ledger/accounts-db";
@@ -23,7 +23,7 @@ function done(entityId: string) {
 
 export async function recordExpense(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const entityId = uuid(form, "entity_id", { required: true })!;
     const amountCents = dollars(form, "amount", { required: true })!;
     const draft = expenseEntry({
@@ -44,7 +44,7 @@ export async function recordExpense(_prev: ActionState, form: FormData): Promise
 
 export async function createBill(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const entityId = uuid(form, "entity_id", { required: true })!;
     const vendorId = uuid(form, "vendor_id");
     let payee = text(form, "payee", { max: 120 });
@@ -79,7 +79,7 @@ export async function createBill(_prev: ActionState, form: FormData): Promise<Ac
 
 export async function payBill(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const billId = uuid(form, "id", { required: true })!;
     const { data: bill, error } = await supabase
       .from("bills").select("id, entity_id, vendor_id, payee, amount_cents, status").eq("id", billId).maybeSingle();
@@ -87,9 +87,12 @@ export async function payBill(_prev: ActionState, form: FormData): Promise<Actio
     if (!bill || bill.status !== "open") throw new FormError("That bill is not open.");
     const date = isoDate(form, "paid_on", { required: true })!;
     const bank = await account(supabase, bill.entity_id, uuid(form, "bank_account_id", { required: true })!, "bank");
+    const { count: undone, error: undoneError } = await supabase.from("journal_entries")
+      .select("id", { count: "exact", head: true }).eq("source_type", "reversal").eq("source_id", billId);
+    if (undoneError) throw undoneError;
     const entryId = await postEntry(supabase, billPaymentEntry({
       billId, entityId: bill.entity_id, date, amountCents: bill.amount_cents, paidFromAccount: bank,
-      vendorId: bill.vendor_id ?? undefined, memo: `Paid ${bill.payee}`,
+      vendorId: bill.vendor_id ?? undefined, memo: `Paid ${bill.payee}`, undonePayments: undone ?? 0,
     }));
     const { error: updError } = await supabase
       .from("bills").update({ status: "paid", paid_on: date, payment_entry_id: entryId }).eq("id", billId);
@@ -101,7 +104,7 @@ export async function payBill(_prev: ActionState, form: FormData): Promise<Actio
 
 export async function recordOwnerTransfer(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const entityId = uuid(form, "entity_id", { required: true })!;
     const direction = text(form, "direction") === "distribution" ? "distribution" : "contribution";
     await postEntry(supabase, ownerTransferEntry({
@@ -128,7 +131,7 @@ async function nextCode(supabase: Supabase, entityId: string, from: number, to: 
 
 export async function createBankAccount(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const entityId = uuid(form, "entity_id", { required: true })!;
     const name = requiredText(form, "name", 80);
     const code = await nextCode(supabase, entityId, 1020, 1099, 10);
@@ -149,7 +152,7 @@ export async function createBankAccount(_prev: ActionState, form: FormData): Pro
 
 export async function createCategory(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const entityId = uuid(form, "entity_id", { required: true })!;
     const type = text(form, "account_type") === "income" ? "income" : "expense";
     const line = Number(text(form, "schedule_e_line") ?? (type === "income" ? 3 : 19));

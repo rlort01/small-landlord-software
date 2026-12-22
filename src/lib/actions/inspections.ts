@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireWorkspace } from "@/lib/auth";
+import { requireWriter } from "@/lib/auth";
 import { type ActionState, FormError, handle, isoDate, requiredText, text, uuid } from "@/lib/forms";
 import { CONDITIONS, INSPECTION_KINDS, type InspectionKind, defaultChecklist } from "@/lib/inspections";
 
@@ -17,7 +17,7 @@ function refresh(id?: string) {
 export async function createInspection(_prev: ActionState, form: FormData): Promise<ActionState> {
   let newId: string | null = null;
   const res = await handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const where = requiredText(form, "where", 40);
     const kind = requiredText(form, "kind", 20) as InspectionKind;
     if (!(kind in INSPECTION_KINDS)) throw new FormError("Choose an inspection type");
@@ -68,7 +68,7 @@ export async function createInspection(_prev: ActionState, form: FormData): Prom
 export async function saveInspectionItem(itemId: string, patch: { condition?: string | null; notes?: string | null }): Promise<ActionState> {
   return handle(async () => {
     if (!UUID.test(itemId)) throw new FormError("Item not found");
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const update: Record<string, string | null> = {};
     if (patch.condition !== undefined) {
       if (patch.condition !== null && !(patch.condition in CONDITIONS)) throw new FormError("Choose a condition");
@@ -87,7 +87,7 @@ export async function saveInspectionItem(itemId: string, patch: { condition?: st
 
 export async function addInspectionItem(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const inspectionId = uuid(form, "inspection_id", { required: true })!;
     const { data: last } = await supabase.from("inspection_items").select("sort_order")
       .eq("inspection_id", inspectionId).order("sort_order", { ascending: false }).limit(1).maybeSingle();
@@ -104,7 +104,7 @@ export async function addInspectionItem(_prev: ActionState, form: FormData): Pro
 
 export async function removeInspectionItem(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     const { data: photos } = await supabase.from("inspection_photos").select("storage_path").eq("item_id", id);
     const { error } = await supabase.from("inspection_items").delete().eq("id", id);
@@ -118,7 +118,7 @@ export async function removeInspectionItem(_prev: ActionState, form: FormData): 
 /** Records photos the browser already uploaded under <workspace>/inspections/<id>/. */
 export async function addInspectionPhotos(inspectionId: string, itemId: string | null, paths: string[]): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     if (!UUID.test(inspectionId) || (itemId && !UUID.test(itemId))) throw new FormError("Inspection not found");
     const prefix = `${workspace.id}/inspections/${inspectionId}/`;
     const clean = paths.filter((p) => typeof p === "string" && p.startsWith(prefix) && !p.includes("..")).slice(0, 20);
@@ -134,7 +134,7 @@ export async function addInspectionPhotos(inspectionId: string, itemId: string |
 export async function removeInspectionPhoto(id: string): Promise<ActionState> {
   return handle(async () => {
     if (!UUID.test(id)) throw new FormError("Photo not found");
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const { data } = await supabase.from("inspection_photos").delete().eq("id", id).select("storage_path, inspection_id").maybeSingle();
     if (data) {
       await supabase.storage.from("documents").remove([data.storage_path]);
@@ -146,7 +146,7 @@ export async function removeInspectionPhoto(id: string): Promise<ActionState> {
 
 export async function updateInspection(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     const { error } = await supabase.from("inspections").update({
       inspector_name: text(form, "inspector_name", { max: 120 }),
@@ -162,7 +162,7 @@ export async function updateInspection(_prev: ActionState, form: FormData): Prom
 
 export async function setInspectionStatus(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     const complete = form.get("status") === "completed";
     const { error } = await supabase.from("inspections").update(
@@ -176,7 +176,7 @@ export async function setInspectionStatus(_prev: ActionState, form: FormData): P
 
 export async function deleteInspection(_prev: ActionState, form: FormData): Promise<ActionState> {
   const res = await handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     const { data: photos } = await supabase.from("inspection_photos").select("storage_path").eq("inspection_id", id);
     const { error } = await supabase.from("inspections").delete().eq("id", id);

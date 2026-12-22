@@ -24,7 +24,7 @@ async function Request({ params }: { params: PageProps<"/app/maintenance/[id]">[
   const { id } = await params;
   const { supabase, workspace } = await requireWorkspace();
   await io();
-  const today = todayIso();
+  const today = todayIso(workspace.time_zone);
   const { data: r } = await supabase.from("maintenance_requests")
     .select(`id, entity_id, title, description, category, priority, status, created_at, scheduled_for, completed_on, entry_permitted,
              property_id, unit_id, lease_id, vendor_id, reported_by_tenant_id,
@@ -35,9 +35,9 @@ async function Request({ params }: { params: PageProps<"/app/maintenance/[id]">[
   const [updates, photos, bills, expenses, vendors, accounts, leaseTenants] = await Promise.all([
     supabase.from("maintenance_updates").select("id, body, visible_to_tenant, created_at").eq("request_id", id).order("created_at"),
     supabase.from("maintenance_photos").select("id, storage_path, created_at").eq("request_id", id).order("created_at"),
-    supabase.from("bills").select("id, payee, bill_date, amount_cents, status, paid_on").eq("maintenance_request_id", id),
+    supabase.from("bills").select("id, payee, bill_date, amount_cents, status, paid_on").eq("maintenance_request_id", id).neq("status", "void"),
     supabase.from("ledger_lines").select("id, entry_date, description, debit_cents, account_name")
-      .eq("source_type", "expense").eq("source_id", id).eq("account_type", "expense"),
+      .eq("source_type", "expense").eq("source_id", id).eq("account_type", "expense").eq("is_reversed", false),
     supabase.from("vendors").select("id, name, trade").is("archived_at", null).order("name"),
     supabase.from("gl_account_balances").select("gl_account_id, code, name, account_type, system_key").eq("entity_id", r.entity_id).order("code"),
     r.lease_id
@@ -63,7 +63,7 @@ async function Request({ params }: { params: PageProps<"/app/maintenance/[id]">[
     <>
       <PageHeader
         title={r.title}
-        description={`${CATEGORIES[r.category as keyof typeof CATEGORIES]} · opened ${shortDate(r.created_at)}${reporter ? ` by ${reporter.first_name} ${reporter.last_name}` : ""}`}
+        description={`${CATEGORIES[r.category as keyof typeof CATEGORIES]} · opened ${shortDate(r.created_at, workspace.time_zone)}${reporter ? ` by ${reporter.first_name} ${reporter.last_name}` : ""}`}
         action={<Link className="text-sm text-brand-700 hover:underline" href="/app/maintenance">All requests</Link>}
       />
       <div className="mb-6 grid gap-4 sm:grid-cols-4">
@@ -130,10 +130,10 @@ async function Request({ params }: { params: PageProps<"/app/maintenance/[id]">[
 
           <Card title="Activity">
             <ol className="mb-4 space-y-3 text-sm">
-              <li className="text-zinc-500">{shortDate(r.created_at)} · Request opened</li>
+              <li className="text-zinc-500">{shortDate(r.created_at, workspace.time_zone)} · Request opened</li>
               {(updates.data ?? []).map((u) => (
                 <li key={u.id}>
-                  <span className="text-zinc-500">{shortDate(u.created_at)} · </span>
+                  <span className="text-zinc-500">{shortDate(u.created_at, workspace.time_zone)} · </span>
                   <span className="whitespace-pre-wrap">{u.body}</span>
                   {!u.visible_to_tenant && <span className="ml-2 text-xs text-zinc-400">(owner only)</span>}
                 </li>

@@ -18,7 +18,8 @@ export default function PortalRequest({ params, searchParams }: PageProps<"/port
 async function Request({ params, searchParams }: PageProps<"/portal/maintenance/[id]">) {
   const { id } = await params;
   const { new: isNew } = await searchParams;
-  const { supabase } = await requireTenant();
+  const { supabase, leases } = await requireTenant();
+  const timeZone = leases[0]?.time_zone;
   const { data: r } = await supabase.from("maintenance_requests")
     .select("id, workspace_id, title, description, category, priority, status, created_at, scheduled_for, completed_on, entry_permitted")
     .eq("id", id).maybeSingle();
@@ -32,7 +33,7 @@ async function Request({ params, searchParams }: PageProps<"/portal/maintenance/
     : [];
   return (
     <>
-      <PageHeader title={r.title} description={`Opened ${shortDate(r.created_at)}`} />
+      <PageHeader title={r.title} description={`Opened ${shortDate(r.created_at, timeZone)}`} />
       {isNew && <p role="status" className="mb-4 rounded-md bg-brand-50 px-3 py-2 text-sm text-brand-800">Request sent to your landlord. Add photos below if you can.</p>}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Details">
@@ -54,7 +55,7 @@ async function Request({ params, searchParams }: PageProps<"/portal/maintenance/
           {!updates?.length ? <p className="text-sm text-zinc-500">No updates yet.</p> : (
             <ul className="space-y-3">
               {updates.map((u) => (
-                <li key={u.id} className="text-sm"><span className="text-zinc-500">{shortDate(u.created_at)}</span> · <span className="whitespace-pre-wrap">{u.body}</span></li>
+                <li key={u.id} className="text-sm"><span className="text-zinc-500">{shortDate(u.created_at, timeZone)}</span> · <span className="whitespace-pre-wrap">{u.body}</span></li>
               ))}
             </ul>
           )}

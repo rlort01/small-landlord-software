@@ -5,7 +5,7 @@ import { clientIp, verifyCaptcha } from "@/lib/captcha";
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { requireWorkspace } from "@/lib/auth";
+import { requireWriter } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { type ActionState, FormError, dollars, handle, integer, isoDate, requiredText, text, uuid } from "@/lib/forms";
 import { MAX_PHOTOS, localToUtc, showingTime, splitList, stateTimeZone } from "@/lib/listings";
@@ -35,7 +35,7 @@ const PLACEHOLDER_RENT_CENTS = 100;
 
 export async function createListing(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const unitId = uuid(form, "unit_id", { required: true })!;
     const { data: unit } = await supabase.from("units")
       .select("id, label, property_id, market_rent_cents, bedrooms, bathrooms, properties(name, city)")
@@ -56,7 +56,7 @@ export async function createListing(_prev: ActionState, form: FormData): Promise
 
 export async function saveListing(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     const { error } = await supabase.from("listings").update(listingFields(form)).eq("id", id);
     if (error) throw error;
@@ -68,7 +68,7 @@ export async function saveListing(_prev: ActionState, form: FormData): Promise<A
 /** Publishing opens (or reuses) an application link for the unit so renters can apply from the listing. */
 export async function setListingStatus(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     const status = text(form, "status", { required: true, max: 10 })!;
     if (!["draft", "published", "closed"].includes(status)) throw new FormError("Unknown status");
@@ -105,7 +105,7 @@ export async function setListingStatus(_prev: ActionState, form: FormData): Prom
 
 export async function deleteListing(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     const { data: photos } = await supabase.from("listing_photos").select("storage_path").eq("listing_id", id);
     const { error } = await supabase.from("listings").delete().eq("id", id).eq("workspace_id", workspace.id);
@@ -118,7 +118,7 @@ export async function deleteListing(_prev: ActionState, form: FormData): Promise
 /** Called by the photo uploader after files are in storage. */
 export async function addListingPhotos(listingId: string, paths: string[]): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const { count } = await supabase.from("listing_photos").select("id", { count: "exact", head: true }).eq("listing_id", listingId);
     if ((count ?? 0) + paths.length > MAX_PHOTOS) throw new FormError(`A listing can have up to ${MAX_PHOTOS} photos.`);
     const prefix = `${workspace.id}/${listingId}/`;
@@ -135,7 +135,7 @@ export async function addListingPhotos(listingId: string, paths: string[]): Prom
 
 export async function removeListingPhoto(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     const { data } = await supabase.from("listing_photos").delete().eq("id", id).select("storage_path, listing_id").maybeSingle();
     if (data) {
@@ -148,7 +148,7 @@ export async function removeListingPhoto(_prev: ActionState, form: FormData): Pr
 
 export async function makeCoverPhoto(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     const { data } = await supabase.from("listing_photos").select("listing_id").eq("id", id).maybeSingle();
     if (!data) throw new FormError("Photo not found");
@@ -163,7 +163,7 @@ export async function makeCoverPhoto(_prev: ActionState, form: FormData): Promis
 /** Skip writes a listing description from the unit's facts and the owner's notes. */
 export async function draftListingDescription(_prev: ActionState, form: FormData): Promise<ActionState & { draft?: string }> {
   try {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     const notes = text(form, "notes", { max: 1500 });
     const { data: l } = await supabase.from("listings")
@@ -194,7 +194,7 @@ export async function draftListingDescription(_prev: ActionState, form: FormData
 // ---------------------------------------------------------------------------
 export async function addShowingSlots(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const id = uuid(form, "listing_id", { required: true })!;
     const { data: l } = await supabase.from("listings").select("id, properties(state)").eq("id", id).maybeSingle();
     if (!l) throw new FormError("Listing not found");
@@ -219,7 +219,7 @@ export async function addShowingSlots(_prev: ActionState, form: FormData): Promi
 
 export async function cancelShowingSlot(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     const { data: slot, error } = await supabase.from("showing_slots").update({ canceled_at: new Date().toISOString() })
       .eq("id", id).select("id, listing_id, starts_at, listings(title, properties(state))").maybeSingle();
@@ -245,7 +245,7 @@ export async function cancelShowingSlot(_prev: ActionState, form: FormData): Pro
 // ---------------------------------------------------------------------------
 export async function updateLead(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     const status = text(form, "status", { max: 20 });
     const showing = text(form, "showing_status", { max: 20 });
@@ -263,7 +263,7 @@ export async function updateLead(_prev: ActionState, form: FormData): Promise<Ac
 /** Emails the renter the application link for this listing. */
 export async function inviteLeadToApply(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     const { data: lead } = await supabase.from("listing_leads")
       .select("id, name, email, listing_id, listings(title, status, application_links(token, is_open))").eq("id", id).maybeSingle();

@@ -3,6 +3,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import type { createClient } from "@/lib/supabase/server";
 import { isExpiring, summarize, type RollRow } from "@/lib/dashboard";
 import { addDays } from "@/lib/dates";
+import { formerTenantsOwing } from "@/lib/former-tenants";
 import { money } from "@/lib/format";
 import { FEATURES } from "@/lib/features";
 import type { SkipMode } from "./history";
@@ -50,16 +51,22 @@ const ownerTools: SkipTool[] = [
   {
     definition: {
       name: "who_owes_rent",
-      description: "Every lease with a balance due right now: property, unit, tenant names, amount owed and a link to the lease.",
+      description: "Every lease with a balance due right now, including former tenants who moved out owing money: property, unit, tenant names, amount owed and a link to the lease.",
       input_schema: noInput,
     },
     run: async (supabase) => {
       const owed = (await rentRoll(supabase)).filter((r) => Number(r.balance_due_cents) > 0 && r.lease_id);
       const names = await tenantNames(supabase, owed.map((r) => r.lease_id!));
-      return owed.sort((a, b) => Number(b.balance_due_cents) - Number(a.balance_due_cents)).map((r) => ({
+      const current = owed.sort((a, b) => Number(b.balance_due_cents) - Number(a.balance_due_cents)).map((r) => ({
         property: r.property_name, unit: r.unit_label, tenants: names.get(r.lease_id!) ?? [],
         owed: money(Number(r.balance_due_cents)), link: `/app/leases/${r.lease_id}`,
       }));
+      const { data: workspace } = await supabase.from("workspaces").select("id").order("created_at").limit(1).maybeSingle();
+      const former = workspace ? await formerTenantsOwing(supabase, workspace.id) : [];
+      return {
+        current,
+        former: former.map((f) => ({ place: f.place, movedOut: f.movedOut, tenants: f.tenants.map((t) => t.name), owed: money(f.owedCents), link: `/app/leases/${f.leaseId}` })),
+      };
     },
   },
   {

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireWorkspace } from "@/lib/auth";
+import { requireWriter } from "@/lib/auth";
 import { type ActionState, FormError, dollars, handle, isoDate, requiredText, text, uuid } from "@/lib/forms";
 import { ImportError, importBankFile, matchCandidates } from "@/lib/bank/import";
 import { bookBalance, ledgerCandidates, shift } from "@/lib/bank/feeds-db";
@@ -10,7 +10,7 @@ import { postEntry, reverseEntry } from "@/lib/ledger/post";
 import type { SourceType } from "@/lib/ledger/posting";
 import { todayIso } from "@/lib/format";
 
-type Supabase = Awaited<ReturnType<typeof requireWorkspace>>["supabase"];
+type Supabase = Awaited<ReturnType<typeof requireWriter>>["supabase"];
 const MAX_FILE = 4 * 1024 * 1024;
 
 function done() {
@@ -41,7 +41,7 @@ async function nextBankCode(supabase: Supabase, entityId: string) {
 /** Links a bank account in the books to a feed (file imports). Creates the account if asked. */
 export async function createBankFeed(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const entityId = uuid(form, "entity_id", { required: true })!;
     const choice = requiredText(form, "gl_account_id", 40);
     const mask = text(form, "mask", { max: 4 });
@@ -90,7 +90,7 @@ async function insertTxns(supabase: Supabase, f: { id: string; workspace_id: str
 /** Imports a CSV, OFX or QFX file downloaded from the bank. Re-importing the same file adds nothing twice. */
 export async function importBankStatement(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const f = await feed(supabase, uuid(form, "feed_id", { required: true })!);
     const file = form.get("file");
     if (!(file instanceof File) || !file.size) throw new FormError("Choose a file from your bank");
@@ -113,7 +113,7 @@ export async function importBankStatement(_prev: ActionState, form: FormData): P
 /** Marks a bank transaction as the same money as an entry already in the books. */
 export async function matchBankTransaction(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, user } = await requireWorkspace();
+    const { supabase, user } = await requireWriter();
     const t = await txn(supabase, uuid(form, "id", { required: true })!);
     const entryId = uuid(form, "journal_entry_id", { required: true })!;
     const f = await feed(supabase, t.feed_id);
@@ -133,7 +133,7 @@ export async function matchBankTransaction(_prev: ActionState, form: FormData): 
 /** Matches every unmatched transaction that has exactly one candidate within 3 days. */
 export async function matchAllSuggested(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, user } = await requireWorkspace();
+    const { supabase, user } = await requireWriter();
     const f = await feed(supabase, uuid(form, "feed_id", { required: true })!);
     const { data: open } = await supabase.from("bank_transactions").select("id, posted_on, amount_cents")
       .eq("feed_id", f.id).eq("status", "unmatched").order("posted_on").limit(1000);
@@ -158,7 +158,7 @@ export async function matchAllSuggested(_prev: ActionState, form: FormData): Pro
 /** Records a bank transaction that isn't in the books yet, against the chosen category. */
 export async function categorizeBankTransaction(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, user } = await requireWorkspace();
+    const { supabase, user } = await requireWriter();
     const t = await txn(supabase, uuid(form, "id", { required: true })!);
     if (t.status !== "unmatched") throw new FormError("This transaction is already handled");
     const f = await feed(supabase, t.feed_id);
@@ -198,7 +198,7 @@ export async function categorizeBankTransaction(_prev: ActionState, form: FormDa
 /** Hide a transaction (e.g. a transfer already recorded elsewhere), or put it back. */
 export async function setBankTransactionExcluded(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const t = await txn(supabase, uuid(form, "id", { required: true })!);
     const exclude = form.get("exclude") === "1";
     if (t.status === "matched") throw new FormError("Undo the match first");
@@ -212,13 +212,13 @@ export async function setBankTransactionExcluded(_prev: ActionState, form: FormD
 /** Undo a match. If the entry was created from this transaction, it is reversed in the books. */
 export async function unmatchBankTransaction(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const t = await txn(supabase, uuid(form, "id", { required: true })!);
     if (t.status !== "matched" || !t.journal_entry_id) throw new FormError("This transaction isn't matched");
     const { data: entry } = await supabase.from("journal_entries").select("id, source_id").eq("id", t.journal_entry_id).maybeSingle();
     const { error } = await supabase.from("bank_transactions").update({ status: "unmatched", journal_entry_id: null, matched_at: null, matched_by: null }).eq("id", t.id);
     if (error) throw error;
-    if (entry && entry.source_id === t.id) await reverseEntry(supabase, entry.id, todayIso(), `Undo bank match: ${t.description}`.slice(0, 200));
+    if (entry && entry.source_id === t.id) await reverseEntry(supabase, entry.id, todayIso(workspace.time_zone), `Undo bank match: ${t.description}`.slice(0, 200));
     done();
     return { ok: entry?.source_id === t.id ? "Match undone and the entry reversed." : "Match undone." };
   });
@@ -227,7 +227,7 @@ export async function unmatchBankTransaction(_prev: ActionState, form: FormData)
 /** Saves a statement reconciliation: the bank's ending balance against the books on that date. */
 export async function saveReconciliation(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const f = await feed(supabase, uuid(form, "feed_id", { required: true })!);
     const date = isoDate(form, "statement_date", { required: true })!;
     const raw = requiredText(form, "statement_balance", 20).replace(/\s/g, "");
@@ -255,7 +255,7 @@ export async function saveReconciliation(_prev: ActionState, form: FormData): Pr
 
 export async function plaidLinkToken(): Promise<{ token?: string; error?: string }> {
   if (!plaidEnabled()) return { error: "Bank connections aren't switched on yet." };
-  const { user } = await requireWorkspace();
+  const { user } = await requireWriter();
   try {
     return { token: await createLinkToken(user.id) };
   } catch (e) {
@@ -267,7 +267,7 @@ export async function plaidLinkToken(): Promise<{ token?: string; error?: string
 export async function plaidFinishLink(entityId: string, publicToken: string, institutionName: string | null): Promise<ActionState> {
   return handle(async () => {
     if (!plaidEnabled()) throw new FormError("Bank connections aren't switched on yet.");
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     if (!/^[0-9a-f-]{36}$/i.test(entityId) || typeof publicToken !== "string" || publicToken.length > 200) throw new FormError("Invalid request");
     const { data: ent } = await supabase.from("entities").select("id").eq("id", entityId).maybeSingle();
     if (!ent) throw new FormError("Owner not found");
@@ -322,7 +322,7 @@ async function syncItem(supabase: Supabase, itemId: string) {
 export async function syncBankFeed(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
     if (!plaidEnabled()) throw new FormError("Bank connections aren't switched on yet.");
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const { data: f } = await supabase.from("bank_feeds").select("plaid_item_id").eq("id", uuid(form, "feed_id", { required: true })!).maybeSingle();
     if (!f?.plaid_item_id) throw new FormError("This account isn't connected to the bank");
     const n = await syncItem(supabase, f.plaid_item_id);

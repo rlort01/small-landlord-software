@@ -42,7 +42,7 @@ function Sub({ title, children }: { title: string; children: ReactNode }) {
 async function Application({ params, searchParams }: Pick<PageProps<"/app/applications/[id]">, "params" | "searchParams">) {
   const { id } = await params;
   const { screening } = await searchParams;
-  const { supabase } = await requireWorkspace();
+  const { supabase, workspace } = await requireWorkspace();
   const { data: a } = await supabase
     .from("rental_applications")
     .select("*, properties(name, address_line1, city, state), units(label, market_rent_cents), application_links(rent_cents)")
@@ -72,7 +72,7 @@ async function Application({ params, searchParams }: Pick<PageProps<"/app/applic
     <>
       <PageHeader
         title={`${a.first_name} ${a.last_name}`}
-        description={`Applied ${shortDate(a.submitted_at)} for ${p.name}${u ? ` · ${u.label}` : ""}`}
+        description={`Applied ${shortDate(a.submitted_at, workspace.time_zone)} for ${p.name}${u ? ` · ${u.label}` : ""}`}
         action={<Badge tone={a.status === "approved" ? "green" : a.status === "denied" ? "red" : a.status === "info_requested" ? "amber" : "zinc"}>{STATUS_LABEL[a.status]}</Badge>}
       />
       {screening === "paid" && <p className="mb-4 rounded-md bg-brand-50 px-3 py-2 text-sm text-brand-800">Payment received. TransUnion will email the applicant to verify their identity; the report appears here when they finish.</p>}
@@ -112,14 +112,14 @@ async function Application({ params, searchParams }: Pick<PageProps<"/app/applic
                 {docs.map((doc, i) => (
                   <li key={doc.id}>
                     {signed[i]?.signedUrl ? <a className="text-brand-700 hover:underline" href={signed[i].signedUrl} target="_blank">{doc.name}</a> : doc.name}
-                    <span className="text-xs text-zinc-500"> · {shortDate(doc.created_at)}</span>
+                    <span className="text-xs text-zinc-500"> · {shortDate(doc.created_at, workspace.time_zone)}</span>
                   </li>
                 ))}
               </ul>
             )}
           </Card>
           <Card title="Consent">
-            <p className="text-sm">Signed &ldquo;{a.consent_name}&rdquo; on {dateTime(a.consent_at)}
+            <p className="text-sm">Signed &ldquo;{a.consent_name}&rdquo; on {dateTime(a.consent_at, workspace.time_zone)}
               {a.consent_ip ? ` from ${a.consent_ip}` : ""}. Authorization version {a.consent_version}.</p>
           </Card>
         </div>
@@ -130,7 +130,7 @@ async function Application({ params, searchParams }: Pick<PageProps<"/app/applic
               {active.map((s) => (
                 <div key={s.id} className="mb-4 space-y-1 text-sm">
                   <p className="font-medium">{(products ?? []).find((x) => x.key === s.product_key)?.name ?? "Screening"} · {s.price_cents != null ? money(s.price_cents) : ""}</p>
-                  <p className="text-xs text-zinc-500">{SCREENING_STATUS_LABEL[s.status] ?? s.status} · {CHARGE_LABEL[s.charge_status] ?? s.charge_status} · {shortDate(s.requested_at)}</p>
+                  <p className="text-xs text-zinc-500">{SCREENING_STATUS_LABEL[s.status] ?? s.status} · {CHARGE_LABEL[s.charge_status] ?? s.charge_status} · {shortDate(s.requested_at, workspace.time_zone)}</p>
                   {s.credit_score && <p>Credit score <span className="font-semibold">{s.credit_score}</span> · <Badge tone={s.recommendation === "accept" ? "green" : s.recommendation === "decline" ? "red" : "amber"}>{s.recommendation}</Badge></p>}
                   {s.summary && <p className="text-xs text-zinc-600 dark:text-zinc-400">{s.summary}</p>}
                   {["unpaid", "pending", "failed"].includes(s.charge_status) && (
@@ -188,7 +188,7 @@ async function Application({ params, searchParams }: Pick<PageProps<"/app/applic
                     <Textarea name="message" rows={3} required maxLength={2000} placeholder="Please upload your two most recent pay stubs." />
                   </ActionForm>
                 </details>
-                {a.info_request && <p className="text-xs text-zinc-500">Last request ({shortDate(a.info_requested_at)}): {a.info_request}</p>}
+                {a.info_request && <p className="text-xs text-zinc-500">Last request ({shortDate(a.info_requested_at, workspace.time_zone)}): {a.info_request}</p>}
               </div>
             </Card>
           )}
@@ -201,7 +201,7 @@ async function Application({ params, searchParams }: Pick<PageProps<"/app/applic
                   : "No screening report was used. A short letter with your reasons is still good practice."}
               </p>
               {a.adverse_notice_sent_at
-                ? <p className="text-sm">Sent {shortDate(a.adverse_notice_sent_at)}.</p>
+                ? <p className="text-sm">Sent {shortDate(a.adverse_notice_sent_at, workspace.time_zone)}.</p>
                 : (
                   <div className="space-y-3">
                     <ButtonLink href={`/app/applications/${a.id}/notice`} variant="secondary">View and print</ButtonLink>

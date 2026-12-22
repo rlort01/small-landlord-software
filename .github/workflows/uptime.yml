@@ -1,0 +1,16 @@
+name: Uptime
+# Checks that the live site and its database answer. GitHub emails whoever last
+# edited this schedule when a run fails.
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: curl --fail --silent --show-error --max-time 20 --retry 3 --retry-delay 20 --retry-all-errors https://skippm.com/api/health

@@ -18,7 +18,7 @@ export default function LeaseDocumentPage({ params }: PageProps<"/app/leases/[id
 
 async function Doc({ params }: { params: PageProps<"/app/leases/[id]/documents/[docId]">["params"] }) {
   const { id, docId } = await params;
-  const { supabase } = await requireWorkspace();
+  const { supabase, workspace } = await requireWorkspace();
   const { data: doc } = await supabase.from("lease_documents")
     .select("id, lease_id, title, body, body_sha256, status, sent_at, completed_at, created_at").eq("id", docId).eq("lease_id", id).maybeSingle();
   if (!doc) notFound();
@@ -34,7 +34,7 @@ async function Doc({ params }: { params: PageProps<"/app/leases/[id]/documents/[
   return (
     <>
       <PageHeader title={doc.title}
-        description={`Created ${shortDate(doc.created_at)}${doc.sent_at ? ` · sent ${shortDate(doc.sent_at)}` : ""}${doc.completed_at ? ` · completed ${shortDate(doc.completed_at)}` : ""}`}
+        description={`Created ${shortDate(doc.created_at, workspace.time_zone)}${doc.sent_at ? ` · sent ${shortDate(doc.sent_at, workspace.time_zone)}` : ""}${doc.completed_at ? ` · completed ${shortDate(doc.completed_at, workspace.time_zone)}` : ""}`}
         action={<div className="flex items-center gap-4"><Badge tone={tone}>{doc.status}</Badge><Link className="text-sm text-brand-700 hover:underline" href={`/app/leases/${id}`}>Back to lease</Link></div>} />
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">

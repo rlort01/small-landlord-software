@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { requireWorkspace } from "@/lib/auth";
+import { requireWriter } from "@/lib/auth";
 import { TAX_CLASSIFICATIONS } from "@/lib/vendors";
 import { type ActionState, FormError, handle, isoDate, requiredText, text, uuid } from "@/lib/forms";
 
@@ -36,7 +36,7 @@ function vendorFields(form: FormData) {
 
 export async function createVendor(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const { data, error } = await supabase.from("vendors")
       .insert({ workspace_id: workspace.id, ...vendorFields(form) }).select("id").single();
     if (error) throw error;
@@ -47,7 +47,7 @@ export async function createVendor(_prev: ActionState, form: FormData): Promise<
 
 export async function updateVendor(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     const { error } = await supabase.from("vendors").update(vendorFields(form)).eq("id", id);
     if (error) throw error;
@@ -60,7 +60,7 @@ export async function updateVendor(_prev: ActionState, form: FormData): Promise<
 /** Delete a vendor that was never paid; archive one with payment history. */
 export async function removeVendor(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     const [lines, bills] = await Promise.all([
       supabase.from("journal_lines").select("id", { count: "exact", head: true }).eq("vendor_id", id),
@@ -86,7 +86,7 @@ export async function removeVendor(_prev: ActionState, form: FormData): Promise<
 
 export async function restoreVendor(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     const { error } = await supabase.from("vendors").update({ archived_at: null }).eq("id", id);
     if (error) throw error;

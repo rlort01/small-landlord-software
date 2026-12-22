@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { requireWorkspace } from "@/lib/auth";
+import { requireWriter } from "@/lib/auth";
 import { type ActionState, FormError, handle, requiredText, text, uuid } from "@/lib/forms";
 import { categoryLabel, customFields, isTemplateCategory, MERGE_FIELDS, renderTemplate } from "@/lib/leases/template";
 import { leaseMergeValues } from "@/lib/leases/merge";
@@ -17,7 +17,7 @@ const NEED_ACK = "Accept the owner responsibility terms on the Templates page fi
 /** Records the owner's acceptance that their documents are their own responsibility. */
 export async function acceptOwnerDocsTerms(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, user, workspace } = await requireWorkspace();
+    const { supabase, user, workspace } = await requireWriter();
     if (form.get("accept") !== "on") throw new FormError("Check the box to accept.");
     if (await hasOwnerDocsAck(supabase, user.id)) return { ok: "Already accepted." };
     const h = await headers();
@@ -41,7 +41,7 @@ export async function acceptOwnerDocsTerms(_prev: ActionState, form: FormData): 
  */
 export async function createLeaseDocument(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, user, workspace } = await requireWorkspace();
+    const { supabase, user, workspace } = await requireWriter();
     if (!(await hasOwnerDocsAck(supabase, user.id))) throw new FormError(NEED_ACK);
     const leaseId = uuid(form, "lease_id", { required: true })!;
     const templateId = uuid(form, "template_id");
@@ -65,7 +65,7 @@ export async function createLeaseDocument(_prev: ActionState, form: FormData): P
 
 export async function saveDraft(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     const { error } = await supabase.from("lease_documents").update({
       title: requiredText(form, "title", 200), body: requiredText(form, "body", 100_000),
@@ -78,7 +78,7 @@ export async function saveDraft(_prev: ActionState, form: FormData): Promise<Act
 
 export async function sendForSignature(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     const { data: doc, error } = await supabase.from("lease_documents").update({ status: "sent" })
       .eq("id", id).eq("status", "draft").select("id, title, lease_id").maybeSingle();
@@ -99,7 +99,7 @@ export async function sendForSignature(_prev: ActionState, form: FormData): Prom
 
 export async function voidDocument(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const id = uuid(form, "id", { required: true })!;
     const { error } = await supabase.from("lease_documents").update({ status: "void" }).eq("id", id).in("status", ["draft", "sent"]);
     if (error) throw error;
@@ -110,7 +110,7 @@ export async function voidDocument(_prev: ActionState, form: FormData): Promise<
 
 export async function ownerSign(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const id = uuid(form, "document_id", { required: true })!;
     if (form.get("consent") !== "on") throw new FormError("Check the box to agree to sign electronically.");
     const h = await headers();
@@ -133,7 +133,7 @@ export async function ownerSign(_prev: ActionState, form: FormData): Promise<Act
 // Templates ------------------------------------------------------------------
 export async function saveTemplate(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, user, workspace } = await requireWorkspace();
+    const { supabase, user, workspace } = await requireWriter();
     if (!(await hasOwnerDocsAck(supabase, user.id))) throw new FormError(NEED_ACK);
     const id = uuid(form, "id");
     const state = text(form, "state", { max: 2 })?.toUpperCase() ?? null;
@@ -163,7 +163,7 @@ export async function saveTemplate(_prev: ActionState, form: FormData): Promise<
 /** Skip drafts template text from the owner's instructions. The owner edits and owns the result. */
 export async function draftTemplateWithSkip(_prev: ActionState, form: FormData): Promise<ActionState & { draft?: string }> {
   try {
-    const { supabase, user } = await requireWorkspace();
+    const { supabase, user } = await requireWriter();
     if (!(await hasOwnerDocsAck(supabase, user.id))) return { error: NEED_ACK };
     const instructions = text(form, "instructions", { required: true, max: 3000 })!;
     const category = text(form, "category", { max: 20 }) ?? "other";
@@ -202,7 +202,7 @@ Do not add a legal disclaimer to the document text; the app shows the landlord i
 
 export async function archiveTemplate(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const { error } = await supabase.from("lease_templates").update({ archived_at: new Date().toISOString() }).eq("id", uuid(form, "id", { required: true })!);
     if (error) throw error;
     revalidatePath("/app/templates");

@@ -25,7 +25,7 @@ async function Overview({ searchParams }: { searchParams: PageProps<"/app/accoun
   const ctx = await accountingContext(entityParam);
   if (!ctx.entity) return <NoEntity />;
   await io();
-  const today = todayIso();
+  const today = todayIso(ctx.workspace.time_zone);
   const yearStart = `${today.slice(0, 4)}-01-01`;
   const { supabase, entity } = ctx;
 

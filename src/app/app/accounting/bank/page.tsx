@@ -151,7 +151,7 @@ async function FeedDetail({ feed, ctx, view }: { feed: Feed; ctx: Ctx; view: str
               </Field>
             </ActionForm>
           )}
-          <span className="text-xs text-zinc-500">{feed.last_synced_at ? `Last updated ${shortDate(feed.last_synced_at)}` : "No transactions yet"}</span>
+          <span className="text-xs text-zinc-500">{feed.last_synced_at ? `Last updated ${shortDate(feed.last_synced_at, ctx.workspace.time_zone)}` : "No transactions yet"}</span>
         </div>
         <div className="mb-3 flex flex-wrap items-center gap-2">
           {tab("unmatched", "To review")}{tab("matched", "Matched")}{tab("excluded", "Excluded")}
@@ -215,7 +215,7 @@ async function FeedDetail({ feed, ctx, view }: { feed: Feed; ctx: Ctx; view: str
         <p className="mb-3 text-sm text-zinc-600 dark:text-zinc-400">Enter the ending balance from your bank statement. We compare it with your books on the same date.</p>
         <ActionForm action={saveReconciliation} submitLabel="Reconcile" className="grid gap-3 sm:grid-cols-3 sm:items-end">
           <input type="hidden" name="feed_id" value={feed.id} />
-          <Field label="Statement end date"><Input name="statement_date" type="date" required defaultValue={todayIso()} /></Field>
+          <Field label="Statement end date"><Input name="statement_date" type="date" required defaultValue={todayIso(ctx.workspace.time_zone)} /></Field>
           <Field label="Ending balance"><Input name="statement_balance" required inputMode="decimal" placeholder="4,250.00" /></Field>
           <Field label="Notes (optional)"><Input name="notes" maxLength={500} /></Field>
         </ActionForm>

@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 import type { LeaseTerms } from "../leases/charges";
 import { rentChargesThrough } from "../leases/charges";
-import { billThrough, planCharges, planLateFee, syncLease } from "./lease-charges";
+import { type LoadedLease, planCharges, planCorrections, planLateFee, syncLease } from "./lease-charges";
 
 const ctx = { entityId: "E", propertyId: "P", unitId: "U", leaseId: "L", tenantId: "T" };
 const terms: LeaseTerms = {
@@ -44,35 +44,62 @@ describe("planLateFee", () => {
   });
 });
 
-describe("billThrough", () => {
-  const ended = { status: "ended", move_out_date: "2026-11-15", end_date: "2027-05-31" };
-  it("stops an ended lease at move-out", () => {
-    expect(billThrough(ended, "2026-12-07")).toBe("2026-11-15");
-    expect(planCharges(ctx, terms, 0, billThrough(ended, "2026-12-07")).map((x) => x.idempotencyKey)).toEqual(["rent:L:2026-10", "rent:L:2026-11"]);
+describe("planCorrections", () => {
+  const loaded = (o: Partial<LeaseTerms> = {}, depositCents = 0): LoadedLease => ({ ctx, terms: { ...terms, ...o }, depositCents, status: "active" });
+  const line = (idempotency_key: string, cents: number, o = {}) =>
+    ({ source_type: "rent_charge", idempotency_key, charge_cents: Math.max(cents, 0), payment_cents: Math.max(-cents, 0), is_reversed: false, ...o });
+  const amounts = (l: LoadedLease, ledger: ReturnType<typeof line>[], asOf: string) =>
+    planCorrections(l, ledger, asOf, "test").map((d) => {
+      const ar = d.lines.find((x) => x.account === "accounts_receivable")!;
+      return [d.idempotencyKey, (ar.debitCents ?? 0) - (ar.creditCents ?? 0)];
+    });
+  const oct = line("rent:L:2026-10", 150000), nov = line("rent:L:2026-11", 150000), dec = line("rent:L:2026-12", 150000);
+
+  it("changes nothing when the ledger already matches", () => {
+    expect(amounts(loaded(), [oct, nov, dec], "2026-12-07")).toEqual([]);
   });
-  it("keeps billing until a move-out date that is still ahead", () => {
-    expect(billThrough(ended, "2026-11-01")).toBe("2026-11-01");
+  it("credits rent billed past the move-out date", () => {
+    expect(amounts(loaded({ endDate: "2026-11-15" }), [oct, nov, dec], "2026-12-07")).toEqual([
+      ["rent:L:2026-11:adj:1", -75000], ["rent:L:2026-12:adj:1", -150000],
+    ]);
   });
-  it("never limits an active lease", () => {
-    expect(billThrough({ ...ended, status: "active" }, "2026-12-07")).toBe("2026-12-07");
+  it("corrects the rent once, not again on the next edit", () => {
+    const l = loaded({ rentCents: 160000 });
+    expect(amounts(l, [oct], "2026-10-07")).toEqual([["rent:L:2026-10:adj:1", 10000]]);
+    expect(amounts(l, [oct, line("rent:L:2026-10:adj:1", 10000)], "2026-10-07")).toEqual([]);
+  });
+  it("leaves a charge the owner undid alone", () => {
+    expect(amounts(loaded({ rentCents: 160000 }), [line("rent:L:2026-10", 150000, { is_reversed: true })], "2026-10-07")).toEqual([]);
+  });
+  it("keeps this month's rent when the due day moves later in the month", () => {
+    expect(amounts(loaded({ rentDueDay: 15 }), [dec], "2026-12-07")).toEqual([]);
+  });
+  it("corrects the deposit both ways, but never an imported one", () => {
+    const dep = line("deposit:L", 150000);
+    expect(amounts(loaded({}, 170000), [dep], "2026-10-07")).toEqual([["deposit:L:adj:1", 20000]]);
+    expect(amounts(loaded({}, 100000), [dep], "2026-10-07")).toEqual([["deposit:L:adj:1", -50000]]);
+    expect(amounts(loaded({ billingStartDate: "2026-10-01" }, 100000), [dep], "2026-10-07")).toEqual([]);
   });
 });
 
 /** Just enough of the Supabase client for one lease. */
-function fakeDb(opts: { balance: number; clearing: number[] }) {
+function fakeDb(opts: { paid?: number; clearing?: number[]; lease?: object; ledger?: object[] }) {
   const keys: string[] = [];
   const lease = {
     id: "L", status: "active", move_out_date: null, unit_id: "U", start_date: "2026-10-01", end_date: null, rent_cents: 150000, rent_due_day: 1,
     deposit_cents: 0, prorate_first_month: true, late_fee_grace_days: 5, late_fee_type: "flat", late_fee_amount: 7500, billing_start_date: null,
+    after_end: "month_to_month", prorate_last_month: true, late_fee_cap_cents: null, lease_rent_changes: [], lease_recurring_charges: [],
     units: { property_id: "P", properties: { entity_id: "E" } }, lease_tenants: [{ tenant_id: "T", is_primary: true }],
+    ...opts.lease,
   };
   const tables: Record<string, unknown> = {
-    leases: lease, lease_balances: { balance_due_cents: opts.balance }, payments: opts.clearing.map((amount_cents) => ({ amount_cents })),
+    leases: lease, lease_ledger: opts.ledger ?? [{ source_type: "payment", charge_cents: 0, payment_cents: opts.paid ?? 0, idempotency_key: null }],
+    payments: (opts.clearing ?? []).map((amount_cents) => ({ amount_cents })),
   };
   const db = {
     from: (table: string) => {
       const result = { data: tables[table], error: null };
-      const q = { select: () => q, eq: () => q, single: async () => result, then: (ok: (r: typeof result) => unknown) => Promise.resolve(result).then(ok) };
+      const q = { select: () => q, eq: () => q, order: () => q, range: () => q, single: async () => result, then: (ok: (r: typeof result) => unknown) => Promise.resolve(result).then(ok) };
       return q;
     },
     rpc: async (_fn: string, args: { p_idempotency_key: string }) => { keys.push(args.p_idempotency_key); return { data: "entry", error: null }; },
@@ -82,13 +109,33 @@ function fakeDb(opts: { balance: number; clearing: number[] }) {
 
 describe("syncLease late fees", () => {
   it("charges no late fee while a bank payment for the balance is clearing", async () => {
-    const { db, keys } = fakeDb({ balance: 150000, clearing: [150000] });
+    const { db, keys } = fakeDb({ paid: 300000, clearing: [150000] });
     expect((await syncLease(db, "L", "2026-12-07")).lateFee).toBe(false);
     expect(keys).not.toContain("late:L:2026-12");
   });
   it("charges it when nothing is clearing", async () => {
-    const { db, keys } = fakeDb({ balance: 150000, clearing: [] });
+    const { db, keys } = fakeDb({ paid: 300000 });
     expect((await syncLease(db, "L", "2026-12-07")).lateFee).toBe(true);
     expect(keys).toContain("late:L:2026-12");
+  });
+  it("charges no late fee when only an earlier late fee is unpaid", async () => {
+    const ledger = [
+      ...["10", "11", "12"].map((m) => ({ source_type: "rent_charge", charge_cents: 150000, payment_cents: 0, idempotency_key: `rent:L:2026-${m}` })),
+      { source_type: "late_fee", charge_cents: 7500, payment_cents: 0, idempotency_key: "late:L:2026-11" },
+      { source_type: "payment", charge_cents: 0, payment_cents: 450000, idempotency_key: null },
+    ];
+    expect(await syncLease(fakeDb({ ledger }).db, "L", "2026-12-07")).toMatchObject({ posted: 0, lateFee: false });
+  });
+  it("never bills a charge the owner undid again", async () => {
+    const ledger = [{ source_type: "rent_charge", charge_cents: 150000, payment_cents: 0, idempotency_key: "rent:L:2026-10", is_reversed: true }];
+    const { db, keys } = fakeDb({ ledger });
+    await syncLease(db, "L", "2026-10-02");
+    expect(keys).toEqual([]);
+  });
+  it("bills rent due after a move-out later the same month, and no late fee after that", async () => {
+    const lease = { status: "ended", move_out_date: "2026-10-20", rent_due_day: 15 };
+    const { db, keys } = fakeDb({ lease });
+    expect((await syncLease(db, "L", "2026-10-31")).lateFee).toBe(false);
+    expect(keys).toEqual(["rent:L:2026-10"]);
   });
 });

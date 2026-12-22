@@ -21,6 +21,7 @@ export default function PortalMaintenance({ searchParams }: PageProps<"/portal/m
 async function Requests({ searchParams }: { searchParams: PageProps<"/portal/maintenance">["searchParams"] }) {
   const { lease } = await searchParams;
   const { supabase, leases } = await requireTenant();
+  const timeZone = leases[0]?.time_zone;
   const active = leases.filter((l) => l.status === "active");
   const { data: requests } = await supabase.from("maintenance_requests")
     .select("id, title, status, priority, created_at, scheduled_for").order("created_at", { ascending: false });
@@ -31,7 +32,7 @@ async function Requests({ searchParams }: { searchParams: PageProps<"/portal/mai
           {(requests ?? []).map((r) => (
             <tr key={r.id}>
               <Td><Link className="font-medium hover:underline" href={`/portal/maintenance/${r.id}`}>{r.title}</Link></Td>
-              <Td>{shortDate(r.created_at)}</Td>
+              <Td>{shortDate(r.created_at, timeZone)}</Td>
               <Td><Badge tone={isOpen(r.status) ? "amber" : "green"}>{STATUSES[r.status as keyof typeof STATUSES] ?? r.status}</Badge>
                 {r.scheduled_for && isOpen(r.status) ? <span className="ml-2 text-xs text-zinc-500">{shortDate(r.scheduled_for)}</span> : null}</Td>
             </tr>

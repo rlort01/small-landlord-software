@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { requireUser, requireWorkspace } from "@/lib/auth";
+import { requireUser, requireWriter } from "@/lib/auth";
 import { type ActionState, FormError, handle, requiredText, text, uuid } from "@/lib/forms";
 import { INVITE_ROLES, ROLE_LABEL } from "@/lib/team";
 import { appUrl, sendEmail } from "@/lib/integrations/email";
@@ -10,7 +10,7 @@ import { PRODUCT_NAME } from "@/lib/config";
 
 export async function inviteTeamMember(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace } = await requireWorkspace();
+    const { supabase, workspace } = await requireWriter();
     const email = requiredText(form, "email", 200).toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new FormError("Enter a valid email");
     const role = text(form, "role", { required: true, max: 20 })!;
@@ -27,7 +27,7 @@ export async function inviteTeamMember(_prev: ActionState, form: FormData): Prom
 
 export async function revokeInvite(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase } = await requireWorkspace();
+    const { supabase } = await requireWriter();
     const { error } = await supabase.from("workspace_invites").update({ revoked_at: new Date().toISOString() })
       .eq("id", uuid(form, "id", { required: true })!).is("accepted_at", null);
     if (error) throw error;
@@ -38,7 +38,7 @@ export async function revokeInvite(_prev: ActionState, form: FormData): Promise<
 
 export async function changeMemberRole(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace, user } = await requireWorkspace();
+    const { supabase, workspace, user } = await requireWriter();
     const memberId = uuid(form, "id", { required: true })!;
     if (memberId === user.id) throw new FormError("You can't change your own role.");
     const role = text(form, "role", { required: true, max: 20 })!;
@@ -54,7 +54,7 @@ export async function changeMemberRole(_prev: ActionState, form: FormData): Prom
 
 export async function removeMember(_prev: ActionState, form: FormData): Promise<ActionState> {
   return handle(async () => {
-    const { supabase, workspace, user } = await requireWorkspace();
+    const { supabase, workspace, user } = await requireWriter();
     const memberId = uuid(form, "id", { required: true })!;
     if (memberId === user.id) throw new FormError("You can't remove yourself.");
     const { data, error } = await supabase.from("workspace_members").delete()

@@ -14,7 +14,8 @@ export default function PortalDocuments() {
 }
 
 async function Docs() {
-  const { supabase } = await requireTenant();
+  const { supabase, leases } = await requireTenant();
+  const timeZone = leases[0]?.time_zone;
   const [{ data: toSign }, { data: files }] = await Promise.all([
     supabase.from("lease_documents").select("id, title, status, sent_at, completed_at").order("sent_at", { ascending: false }),
     supabase.from("documents").select("id, name, category, storage_path, created_at").order("created_at", { ascending: false }),
@@ -30,7 +31,7 @@ async function Docs() {
           {(toSign ?? []).map((d) => (
             <tr key={d.id}>
               <Td><Link className="font-medium hover:underline" href={`/portal/documents/${d.id}`}>{d.title}</Link></Td>
-              <Td>{shortDate(d.sent_at)}</Td>
+              <Td>{shortDate(d.sent_at, timeZone)}</Td>
               <Td><Badge tone={d.status === "signed" ? "green" : d.status === "sent" ? "amber" : "zinc"}>{d.status === "sent" ? "Needs signature" : d.status}</Badge></Td>
             </tr>
           ))}
@@ -42,7 +43,7 @@ async function Docs() {
             <tr key={f.id}>
               <Td>{url.get(f.storage_path) ? <a className="font-medium hover:underline" href={url.get(f.storage_path)!} target="_blank" rel="noreferrer">{f.name}</a> : f.name}</Td>
               <Td className="capitalize">{f.category}</Td>
-              <Td>{shortDate(f.created_at)}</Td>
+              <Td>{shortDate(f.created_at, timeZone)}</Td>
             </tr>
           ))}
         </Table>

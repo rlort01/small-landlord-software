@@ -1,7 +1,9 @@
+import { io } from "next/cache";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { requireWorkspace } from "@/lib/auth";
 import { signOut } from "@/lib/actions/auth";
+import { isCurrent } from "@/lib/billing";
 import { SkipLogo } from "@/components/brand";
 import { FEATURES } from "@/lib/features";
 import { SkipChat } from "@/components/skip-chat";
@@ -27,13 +29,14 @@ const allNav = [
   { href: "/app/entities", label: "Owners & LLCs" },
   { href: "/app/team", label: "Team" },
   { href: "/app/billing", label: "Billing" },
+  { href: "/app/settings", label: "Settings" },
 ] as const;
 const nav = allNav.filter((n) => !("feature" in n) || FEATURES[n.feature]);
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex flex-1 flex-col bg-tan print:bg-white dark:bg-black">
-      <BetaBanner />
+      <Suspense><TestMode /></Suspense>
       <header className="border-b border-line bg-white print:hidden dark:border-zinc-800 dark:bg-zinc-950">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-6 py-3">
           <Link href="/app" aria-label="SkipPM dashboard"><SkipLogo size={26} /></Link>
@@ -54,8 +57,28 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
+      <Suspense><PlanEnded /></Suspense>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8 print:p-0">{children}</main>
       <SkipChat mode="owner" />
+    </div>
+  );
+}
+
+/** Test-mode accounts only: a live account's payments are real. */
+async function TestMode() {
+  const { workspace } = await requireWorkspace();
+  return workspace.billing_mode === "sandbox" ? <BetaBanner /> : null;
+}
+
+/** Shown when a trial or plan has ended and the account is read-only. */
+async function PlanEnded() {
+  const { workspace } = await requireWorkspace();
+  await io();
+  if (isCurrent(workspace)) return null;
+  return (
+    <div role="status" className="bg-coral-500 px-4 py-2 text-center text-sm text-brand-900 print:hidden">
+      Your {workspace.subscription_status === "trialing" ? "free trial" : "plan"} has ended. Your records are safe, but you can&apos;t make changes until an owner{" "}
+      <Link href="/app/billing" className="font-semibold underline">chooses a plan</Link>. Owners with one door can pick Free.
     </div>
   );
 }
