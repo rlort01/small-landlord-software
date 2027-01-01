@@ -1,5 +1,7 @@
 # SkipPM
 
+New developer? Start with [docs/DEVELOPER-GUIDE.md](docs/DEVELOPER-GUIDE.md).
+
 Your properties. Your rent. Your way.
 
 The product name lives in `src/lib/config.ts` (`PRODUCT_NAME`, or set `NEXT_PUBLIC_PRODUCT_NAME`) so it can be changed in one place.
